@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
+import { resolveDashApiUrl } from './dashApiPath.js';
 
 const DEFAULT_DASH_ORIGIN = 'https://dash.ibooth.arwndoprtma.space';
 
@@ -22,6 +23,10 @@ function getVaultFilePath() {
   return path.join(getKioskDir(), 'auth-vault.json');
 }
 
+function getGuestSessionFilePath() {
+  return path.join(getKioskDir(), 'guest-session.json');
+}
+
 function generateDeviceId() {
   const plat = String(process.platform || 'app').toUpperCase();
   const hex = crypto.randomBytes(6).toString('hex').toUpperCase();
@@ -37,6 +42,7 @@ function defaultDeviceState() {
     tenantId: null,
     merchantName: '',
     defaultPriceIdr: 25000,
+    reprintPriceIdr: null,
     printCount: 0,
     paperCapacity: 0,
     rememberMe: true,
@@ -77,6 +83,7 @@ const ALLOWED_STATE_KEYS = [
   'tenantId',
   'merchantName',
   'defaultPriceIdr',
+  'reprintPriceIdr',
   'printCount',
   'paperCapacity',
   'rememberMe',
@@ -101,6 +108,64 @@ export function saveKioskState(partial) {
     console.error('[Kiosk] Failed to save device.json:', err?.message || err);
   }
   return next;
+}
+
+function sanitizeGuestSession(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const boothPass = raw.boothPass && typeof raw.boothPass === 'object'
+    ? {
+        id: String(raw.boothPass.id || ''),
+        templateId: raw.boothPass.templateId ? String(raw.boothPass.templateId) : null,
+        type: String(raw.boothPass.type || 'paid'),
+        source: String(raw.boothPass.source || ''),
+        orderId: raw.boothPass.orderId ? String(raw.boothPass.orderId) : null,
+        transactionId: raw.boothPass.transactionId ? String(raw.boothPass.transactionId) : null,
+        grantedAt: Number(raw.boothPass.grantedAt) || Date.now(),
+        expiresAt: raw.boothPass.expiresAt ? String(raw.boothPass.expiresAt) : null,
+      }
+    : null;
+  if (boothPass && !boothPass.id) {
+    return null;
+  }
+  return {
+    boothPass,
+    kioskStep: typeof raw.kioskStep === 'string' ? raw.kioskStep : 'none',
+    kioskSessionEndsAt: Number(raw.kioskSessionEndsAt) || null,
+    kioskSessionDurationMs: Number(raw.kioskSessionDurationMs) || 0,
+    kioskGraceUsed: Boolean(raw.kioskGraceUsed),
+  };
+}
+
+export function getGuestSession() {
+  try {
+    const filePath = getGuestSessionFilePath();
+    if (!fs.existsSync(filePath)) return null;
+    return sanitizeGuestSession(JSON.parse(fs.readFileSync(filePath, 'utf8')));
+  } catch (err) {
+    console.warn('[Kiosk] Failed to read guest-session.json:', err?.message || err);
+    return null;
+  }
+}
+
+export function saveGuestSession(session) {
+  const next = sanitizeGuestSession(session);
+  try {
+    if (!next) {
+      if (fs.existsSync(getGuestSessionFilePath())) {
+        fs.unlinkSync(getGuestSessionFilePath());
+      }
+      return null;
+    }
+    fs.writeFileSync(getGuestSessionFilePath(), JSON.stringify(next, null, 2), { mode: 0o600 });
+    return next;
+  } catch (err) {
+    console.error('[Kiosk] Failed to save guest-session.json:', err?.message || err);
+    return next;
+  }
+}
+
+export function clearGuestSession() {
+  return saveGuestSession(null);
 }
 
 export function incrementPrintCount(copies = 1) {
@@ -205,10 +270,6 @@ function getAllowedDashOrigins() {
 }
 
 export async function dashApiRequest({ baseUrl, path: apiPath, method = 'GET', token, body }) {
-  if (typeof apiPath !== 'string' || !apiPath.startsWith('/api/')) {
-    return { ok: false, status: 400, data: { error: 'Invalid API path' } };
-  }
-
   let parsedBase;
   try {
     parsedBase = new URL(baseUrl || DEFAULT_DASH_ORIGIN);
@@ -218,6 +279,11 @@ export async function dashApiRequest({ baseUrl, path: apiPath, method = 'GET', t
 
   if (!getAllowedDashOrigins().has(parsedBase.origin)) {
     return { ok: false, status: 403, data: { error: `Untrusted Dash API origin: ${parsedBase.origin}` } };
+  }
+
+  const targetUrl = resolveDashApiUrl(parsedBase.origin, apiPath);
+  if (!targetUrl) {
+    return { ok: false, status: 400, data: { error: 'Invalid API path' } };
   }
 
   const headers = {
@@ -230,7 +296,6 @@ export async function dashApiRequest({ baseUrl, path: apiPath, method = 'GET', t
     headers['Content-Type'] = 'application/json';
   }
 
-  const targetUrl = `${parsedBase.origin}${apiPath}`;
   const response = await net.fetch(targetUrl, {
     method: String(method || 'GET').toUpperCase(),
     headers,

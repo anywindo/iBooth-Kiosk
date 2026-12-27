@@ -14,6 +14,8 @@ import { KioskPaymentScreen } from './components/KioskPaymentScreen.jsx';
 import { KioskSplashScreen } from './components/KioskSplashScreen.jsx';
 import { useAuthStore } from './store/authStore';
 import { useStore, getFirstKioskGate, getNextKioskGate } from './core/useStore.js';
+import { commitPendingFreeVoucher } from './core/kioskFreeVoucher.js';
+import { redeemKioskVoucher } from './core/kioskApi.js';
 import { applyTheme } from './core/constants.js';
 import { isElectron } from './core/platform.js';
 import { hasSettingsPin } from './core/settingsPin.js';
@@ -115,11 +117,13 @@ function AppContent() {
   const showToast = useStore(state => state.showToast);
 
   const isSettingsRoute = location.pathname.startsWith('/profile');
+  const kioskInitialized = useKioskStore((s) => s.initialized);
   const didAutoRestoreKioskRef = useRef(false);
   const warned2mRef = useRef(false);
   const warned1mRef = useRef(false);
   const pausedAtRef = useRef(null);
   const wasSettingsRouteRef = useRef(false);
+  const freeVoucherCommitRef = useRef(null);
 
   const seoConfig = useMemo(() => {
     const cfg = getRouteSeoConfig(location.pathname);
@@ -176,15 +180,29 @@ function AppContent() {
   // Auto-re-enter Kiosk Mode on app relaunch when persisted as enabled
   useEffect(() => {
     if (didAutoRestoreKioskRef.current) return;
+    if (!kioskInitialized) return;
     didAutoRestoreKioskRef.current = true;
     if (isElectron() && hasSettingsPin() && kioskSettings?.enabled && window.electronAPI?.kiosk?.set) {
       window.electronAPI.kiosk.set(true).then((active) => {
         if (active) {
           setIsKioskActive(true);
-          const firstGate = getFirstKioskGate(kioskSettings);
-          setKioskStep(firstGate);
-          if (firstGate === 'active') {
-            startKioskSessionTimer();
+          const restored = useKioskStore.getState().restoredGuestSession;
+          if (restored?.kioskStep && restored.kioskStep !== 'none') {
+            useStore.setState({
+              kioskSessionEndsAt: restored.kioskSessionEndsAt,
+              kioskSessionDurationMs: restored.kioskSessionDurationMs,
+              kioskGraceUsed: restored.kioskGraceUsed,
+            });
+            setKioskStep(restored.kioskStep);
+            if (restored.kioskStep === 'active' && !restored.kioskSessionEndsAt) {
+              startKioskSessionTimer();
+            }
+          } else {
+            const firstGate = getFirstKioskGate(kioskSettings);
+            setKioskStep(firstGate);
+            if (firstGate === 'active') {
+              startKioskSessionTimer();
+            }
           }
           if (location.pathname !== '/') {
             navigate('/', { replace: true });
@@ -192,7 +210,7 @@ function AppContent() {
         }
       }).catch(() => {});
     }
-  }, [kioskSettings, setIsKioskActive, setKioskStep, startKioskSessionTimer, location.pathname, navigate]);
+  }, [kioskInitialized, kioskSettings, setIsKioskActive, setKioskStep, startKioskSessionTimer, location.pathname, navigate]);
 
   // Hidden operator keyboard shortcut: Ctrl/Cmd+Shift+S opens PIN-protected Settings
   useEffect(() => {
@@ -244,15 +262,6 @@ function AppContent() {
       applyTheme(useStore.getState().theme);
     };
   }, [isKioskActive, kioskSettings?.mainUiAccentColor, kioskSettings?.welcomeAccentColor, kioskSettings?.mainUiTheme]);
-
-  // Clear single-use booth pass & pending voucher whenever kiosk returns to welcome screen
-  useEffect(() => {
-    if (isKioskActive && kioskStep === 'welcome') {
-      const ks = useKioskStore.getState();
-      ks.clearBoothPass();
-      ks.clearPendingVoucher();
-    }
-  }, [isKioskActive, kioskStep]);
 
   // 2-minute inactivity auto-return to Welcome on abandoned T&C or Payment screens
   useEffect(() => {
@@ -365,17 +374,46 @@ function AppContent() {
     showToast
   ]);
 
-  const advanceFromGate = (current) => {
+  const advanceFromGate = async (current) => {
     let next = getNextKioskGate(current, kioskSettings);
     if (next === 'payment') {
       const kioskState = useKioskStore.getState();
       if (kioskState.operationMode === 'free_event') {
         next = getNextKioskGate('payment', kioskSettings);
       } else if (kioskState.authorizedBoothPass && !kioskState.pendingVoucher?.isFree) {
-        next = getNextKioskGate('payment', kioskSettings);
+        const verified = await kioskState.verifyBoothPass(null);
+        if (verified) {
+          next = getNextKioskGate('payment', kioskSettings);
+        }
       } else if (!kioskState.pendingVoucher?.isFree && kioskState.freeSessionCredits > 0) {
         kioskState.consumeFreeSessionForTemplate(null);
         next = getNextKioskGate('payment', kioskSettings);
+      }
+    }
+    if (next === 'active') {
+      const kioskState = useKioskStore.getState();
+      if (!freeVoucherCommitRef.current) {
+        freeVoucherCommitRef.current = commitPendingFreeVoucher({
+          pendingVoucher: kioskState.pendingVoucher,
+          deviceId: kioskState.deviceId,
+          redeem: redeemKioskVoucher,
+          grantBoothPass: kioskState.grantBoothPass,
+          clearPendingVoucher: kioskState.clearPendingVoucher,
+        });
+      }
+      try {
+        const committed = await freeVoucherCommitRef.current;
+        if (!committed.ok) {
+          resetKioskSessionToStart();
+          showToast(committed.error || i18n.t('kiosk.welcome.voucherInvalid'), 'error');
+          return;
+        }
+      } catch (err) {
+        resetKioskSessionToStart();
+        showToast(err?.message || i18n.t('kiosk.welcome.voucherInvalid'), 'error');
+        return;
+      } finally {
+        freeVoucherCommitRef.current = null;
       }
     }
     setKioskStep(next);

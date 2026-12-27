@@ -581,7 +581,7 @@ export default function CatalogScreen({ navigate }) {
     navigate('/editor', { state: { returnTo: '/', isExplicitEdit: true } });
   }
 
-  function startBoothSession(template) {
+  async function startBoothSession(template) {
     if (!template) return;
     const normalized = getNormalizedTemplate(template);
     setBooth(null);
@@ -592,8 +592,13 @@ export default function CatalogScreen({ navigate }) {
 
     if (isPaywallActive()) {
       if (useKioskStore.getState().hasValidBoothPass(normalized.id)) {
-        navigate(`/booth/${normalized.id}`, { state: { returnTo: '/' } });
-      } else if (useKioskStore.getState().consumeFreeSessionForTemplate(normalized.id)) {
+        const verified = await useKioskStore.getState().verifyBoothPass(normalized.id);
+        if (verified) {
+          navigate(`/booth/${normalized.id}`, { state: { returnTo: '/' } });
+          return;
+        }
+      }
+      if (useKioskStore.getState().consumeFreeSessionForTemplate(normalized.id)) {
         navigate(`/booth/${normalized.id}`, { state: { returnTo: '/' } });
       } else {
         navigate(`/payment/${normalized.id}`, { state: { returnTo: '/' } });

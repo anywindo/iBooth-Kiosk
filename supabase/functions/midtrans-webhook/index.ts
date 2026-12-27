@@ -1,5 +1,11 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
+import {
+  hasWebhookPersistenceConfig,
+  isMidtransPaidConfirmation,
+  shouldKeepStoredPaidStatus,
+} from "../_shared/midtransPaid.ts";
+import { consumeSharedRateLimit } from "../_shared/rateLimit.ts";
 
 const encoder = new TextEncoder();
 
@@ -61,6 +67,7 @@ async function fetchMidtransStatus(orderId: string, serverKey: string) {
     if (!res.ok) return null;
     const data = (await res.json()) as Record<string, unknown>;
     if (!data || String(data.order_id || orderId) !== orderId) return null;
+    if (!data.transaction_status) return null;
     return data;
   } catch {
     return null;
@@ -92,77 +99,107 @@ Deno.serve(async (req) => {
     const expectedSignature = await sha512Hex(
       `${orderId}${statusCode}${grossAmount}${serverKey}`
     );
-    let payload: Record<string, unknown> = notification;
-    if (!timingSafeEqualHex(signatureKey, expectedSignature)) {
-      // Fallback: verify directly with Midtrans so the notification is not lost
-      // when the signature does not match (e.g. key mismatch or whitespace).
-      const verified = await fetchMidtransStatus(orderId, serverKey);
-      if (!verified || !verified.transaction_status) {
-        return jsonResponse({ error: "Invalid signature_key" }, 403);
-      }
-      const notifiedAmount = Math.round(Number(grossAmount)) || 0;
-      const verifiedAmount = Math.round(Number(verified.gross_amount)) || 0;
-      if (verifiedAmount && notifiedAmount && verifiedAmount !== notifiedAmount) {
-        return jsonResponse({ error: "Amount mismatch" }, 403);
-      }
-      // Use the trusted status from Midtrans as the source of truth
-      payload = {
-        ...notification,
-        transaction_status: verified.transaction_status,
-        fraud_status: verified.fraud_status ?? notification.fraud_status,
-        transaction_id: verified.transaction_id ?? notification.transaction_id,
-        gross_amount: verified.gross_amount ?? notification.gross_amount,
-        currency: verified.currency ?? notification.currency,
-        issuer: verified.issuer ?? notification.issuer,
-        settlement_time: verified.settlement_time ?? notification.settlement_time,
-      };
+    const validSignature = timingSafeEqualHex(signatureKey, expectedSignature);
+
+    // transaction_status is not signed. Confirm the live Midtrans status before
+    // writing settlement, including when the notification signature matches.
+    const verified = await fetchMidtransStatus(orderId, serverKey);
+    if (!verified) {
+      return jsonResponse(
+        {
+          error: validSignature
+            ? "Failed to confirm Midtrans status"
+            : "Invalid signature_key",
+        },
+        validSignature ? 502 : 403
+      );
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!supabaseUrl || !serviceKey) {
-      return jsonResponse({ ok: true });
+    const verifiedAmount = Math.round(Number(verified.gross_amount)) || 0;
+    const notifiedAmount = Math.round(Number(grossAmount)) || 0;
+    if (verifiedAmount && notifiedAmount && verifiedAmount !== notifiedAmount) {
+      return jsonResponse({ error: "Amount mismatch" }, 403);
+    }
+
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").trim();
+    const serviceKey = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").trim();
+    if (!hasWebhookPersistenceConfig(supabaseUrl, serviceKey)) {
+      return jsonResponse({ error: "Supabase is not configured" }, 500);
     }
 
     const supabase = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const incomingStatus = String(payload?.transaction_status || "pending");
+    const rate = await consumeSharedRateLimit(supabase, `midtrans-webhook:${orderId}`, 30, 60);
+    if (!rate.allowed) {
+      return jsonResponse(
+        { error: "Too many webhook requests", retryAfterSeconds: rate.retryAfterSeconds },
+        429
+      );
+    }
+
+    const verifiedStatus = String(verified.transaction_status || "pending");
+    const verifiedFraud = verified.fraud_status ? String(verified.fraud_status) : null;
+    const verifiedStatusCode = String(verified.status_code || "");
+    const paid = isMidtransPaidConfirmation(
+      verifiedStatusCode,
+      verifiedStatus,
+      verifiedFraud
+    );
+    const incomingStatus = paid
+      ? verifiedStatus
+      : verifiedStatus === "settlement" || verifiedStatus === "capture"
+        ? "pending"
+        : verifiedStatus;
 
     try {
-      const { data: existing } = await supabase
+      const { data: existing, error: lookupError } = await supabase
         .from("kiosk_payments")
-        .select("status")
+        .select("status, fraud_status, gross_amount")
         .eq("order_id", orderId)
         .maybeSingle();
 
-      // Protect against out-of-order notifications (e.g. pending arriving after settlement)
-      if (existing?.status === "settlement" && incomingStatus === "pending") {
-        return jsonResponse({ ok: true, ignored: "already_settled" });
+      if (lookupError) {
+        return jsonResponse({ error: "Failed to load payment" }, 500);
+      }
+      if (!existing) {
+        return jsonResponse({ ok: true, ignored: "unknown_order" });
       }
 
-      const parsedAmount = Math.round(Number(grossAmount)) || 0;
-      const settlementTime = parseMidtransTime(payload?.settlement_time);
+      const storedAmount = Math.round(Number(existing.gross_amount)) || 0;
+      if (storedAmount && verifiedAmount && storedAmount !== verifiedAmount) {
+        return jsonResponse({ error: "Amount mismatch" }, 403);
+      }
 
-      await supabase.from("kiosk_payments").upsert(
-        {
-          order_id: orderId,
-          transaction_id: payload?.transaction_id ? String(payload.transaction_id) : null,
-          gross_amount: parsedAmount,
-          currency: payload?.currency ? String(payload.currency) : "IDR",
-          acquirer: payload?.acquirer ? String(payload.acquirer) : "gopay",
+      // Paid settlement/capture rows stay paid. Late expire, cancel, or pending writes must not overwrite them.
+      if (shouldKeepStoredPaidStatus(existing.status, existing.fraud_status, paid)) {
+        return jsonResponse({ ok: true, ignored: "already_paid" });
+      }
+
+      const settlementTime = parseMidtransTime(verified.settlement_time);
+
+      const { error: updateError } = await supabase
+        .from("kiosk_payments")
+        .update({
+          transaction_id: verified.transaction_id ? String(verified.transaction_id) : null,
+          gross_amount: verifiedAmount || storedAmount,
+          currency: verified.currency ? String(verified.currency) : "IDR",
+          acquirer: verified.acquirer ? String(verified.acquirer) : "gopay",
           status: incomingStatus,
-          fraud_status: payload?.fraud_status ? String(payload.fraud_status) : null,
-          issuer: payload?.issuer ? String(payload.issuer) : null,
+          fraud_status: verifiedFraud,
+          issuer: verified.issuer ? String(verified.issuer) : null,
           settlement_time: settlementTime,
-          raw_last_notification: payload,
+          raw_last_notification: verified,
           updated_at: new Date().toISOString(),
-        },
-        { onConflict: "order_id" }
-      );
+        })
+        .eq("order_id", orderId);
+
+      if (updateError) {
+        return jsonResponse({ error: "Failed to persist payment" }, 500);
+      }
     } catch {
-      // Return 200 if signature was valid so Midtrans does not retry endlessly on missing table
+      return jsonResponse({ error: "Failed to persist payment" }, 500);
     }
 
     return jsonResponse({ ok: true });

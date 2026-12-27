@@ -11,7 +11,14 @@ import {
 } from '../core/kioskApi.js';
 import { resolveDeviceLockState } from '../core/deviceSchedule.js';
 import { useAuthStore } from './authStore.js';
-import { getFirstKioskGate, useStore } from '../core/useStore.js';
+import { getFirstKioskGate, setKioskGuestEntitlementsClearHandler, useStore } from '../core/useStore.js';
+import { shouldEnforceKioskPaywall } from '../core/kioskGates.js';
+import { resolveRestoredGuestSession } from '../core/kioskGuestSession.js';
+import {
+  authorizeBoothPass,
+  revalidateBoothPass,
+  revokeAuthorizedBoothPass,
+} from '../core/kioskBoothPass.js';
 import { DEFAULT_EXPORT_SETTINGS, DEFAULT_KIOSK_SETTINGS } from '../core/constants.js';
 import notifSound from '../assets/notif.mp3';
 
@@ -535,13 +542,15 @@ async function captureCameraTestSnapshot(
   }
 }
 
-// A registered device only charges while kiosk mode is running; desktop mode is always free
+// A registered device only charges while kiosk mode is running and payment is enabled; desktop mode is always free
 export function isPaywallActive() {
-  return (
-    isElectron() &&
-    Boolean(useKioskStore.getState().kioskModeEnabled) &&
-    Boolean(useStore.getState().isKioskActive)
-  );
+  const app = useStore.getState();
+  return shouldEnforceKioskPaywall({
+    isElectronApp: isElectron(),
+    kioskModeEnabled: useKioskStore.getState().kioskModeEnabled,
+    isKioskActive: app.isKioskActive,
+    paymentEnabled: app.kioskSettings?.paymentEnabled,
+  });
 }
 
 export const useKioskStore = create((set, get) => ({
@@ -575,6 +584,7 @@ export const useKioskStore = create((set, get) => ({
   isSyncing: false,
   freeSessionCredits: 0,
   authorizedBoothPass: null,
+  restoredGuestSession: null,
   pendingVoucher: null,
   pendingVoucherCode: null,
   remoteUnlockUntil: 0,
@@ -597,7 +607,6 @@ export const useKioskStore = create((set, get) => ({
     try {
       const diskState = await window.electronAPI.kiosk.getState();
       set({
-        initialized: true,
         deviceId: diskState.deviceId || '',
         deviceName: diskState.deviceName || 'iBooth Kiosk',
         kioskModeEnabled: Boolean(diskState.kioskModeEnabled),
@@ -605,15 +614,74 @@ export const useKioskStore = create((set, get) => ({
         tenantId: diskState.tenantId || null,
         merchantName: diskState.merchantName || '',
         defaultPriceIdr: Number(diskState.defaultPriceIdr) || 25000,
+        reprintPriceIdr:
+          Number.isInteger(Number(diskState.reprintPriceIdr)) && Number(diskState.reprintPriceIdr) >= 1000
+            ? Number(diskState.reprintPriceIdr)
+            : null,
         printCount: Number(diskState.printCount) || 0,
         paperCapacity: Number(diskState.paperCapacity) || 0,
         rememberMe: diskState.rememberMe !== false,
         rememberedEmail: diskState.rememberedEmail || '',
       });
+      await get().restorePersistedGuestSession();
+      set({ initialized: true });
     } catch (err) {
       console.warn('[KioskStore] Failed to initialize kiosk state:', err);
       set({ initialized: true });
     }
+  },
+
+  persistGuestSession: async () => {
+    if (!isElectron() || !window.electronAPI?.kiosk?.saveGuestSession) return;
+    const app = useStore.getState();
+    const pass = get().authorizedBoothPass;
+    const restoredStep = get().restoredGuestSession?.kioskStep;
+    const step = app.kioskStep === 'none' && restoredStep ? restoredStep : app.kioskStep;
+    if (!pass && (step === 'none' || step === 'welcome')) {
+      await window.electronAPI.kiosk.clearGuestSession?.().catch(() => {});
+      return;
+    }
+    await window.electronAPI.kiosk.saveGuestSession({
+      boothPass: pass,
+      kioskStep: step,
+      kioskSessionEndsAt: app.kioskSessionEndsAt,
+      kioskSessionDurationMs: app.kioskSessionDurationMs,
+      kioskGraceUsed: app.kioskGraceUsed,
+    }).catch(() => {});
+  },
+
+  restorePersistedGuestSession: async () => {
+    if (!isElectron() || !window.electronAPI?.kiosk?.getGuestSession) {
+      set({ restoredGuestSession: null });
+      return null;
+    }
+    const diskSession = await window.electronAPI.kiosk.getGuestSession().catch(() => null);
+    const restored = resolveRestoredGuestSession(diskSession);
+    if (!restored) {
+      await window.electronAPI.kiosk.clearGuestSession?.().catch(() => {});
+      set({ restoredGuestSession: null, authorizedBoothPass: null });
+      return null;
+    }
+
+    if (restored.boothPass) {
+      const valid = await revalidateBoothPass({
+        pass: restored.boothPass,
+        templateId: restored.boothPass.templateId,
+        deviceId: get().deviceId,
+        dashRegistered: Boolean(get().kioskUuid || (get().kioskModeEnabled && get().deviceId)),
+      }).catch(() => false);
+      if (!valid && restored.boothPass.source !== 'free_credit') {
+        await window.electronAPI.kiosk.clearGuestSession?.().catch(() => {});
+        set({ restoredGuestSession: null, authorizedBoothPass: null });
+        return null;
+      }
+    }
+
+    set({
+      restoredGuestSession: restored,
+      authorizedBoothPass: restored.boothPass,
+    });
+    return restored;
   },
 
   persistPartial: async (partial) => {
@@ -779,7 +847,18 @@ export const useKioskStore = create((set, get) => ({
         tenantId: tenant.id,
         deviceName: device.device_name,
         merchantName: tenant.merchant_name,
-        defaultPriceIdr: tenant.default_price_idr,
+        defaultPriceIdr:
+          Number(res.defaultPriceIdr) ||
+          (Number.isInteger(device.price_override_idr) && device.price_override_idr >= 1000
+            ? device.price_override_idr
+            : tenant.default_price_idr),
+        reprintPriceIdr:
+          typeof res.reprintPriceIdr === 'number'
+            ? res.reprintPriceIdr
+            : Number.isInteger(device.reprint_price_override_idr) &&
+                device.reprint_price_override_idr >= 1000
+              ? device.reprint_price_override_idr
+              : get().reprintPriceIdr,
         printCount: device.print_count,
         paperCapacity: device.paper_capacity,
         kioskModeEnabled: true,
@@ -884,13 +963,13 @@ export const useKioskStore = create((set, get) => ({
         kioskUuid: nextKioskUuid,
         merchantName: res.merchantName || get().merchantName,
         defaultPriceIdr: Number(res.defaultPriceIdr) || get().defaultPriceIdr,
+        reprintPriceIdr:
+          typeof res.reprintPriceIdr === 'number' ? res.reprintPriceIdr : get().reprintPriceIdr,
         ...(nextKioskUuid && !kioskModeEnabled ? { kioskModeEnabled: true } : {}),
       };
 
       set({
         ...persisted,
-        reprintPriceIdr:
-          typeof res.reprintPriceIdr === 'number' ? res.reprintPriceIdr : null,
         operationMode: serverOpMode,
         licenseStatus: res.licenseStatus,
         licenseExpiresAt: res.licenseExpiresAt,
@@ -1313,7 +1392,7 @@ export const useKioskStore = create((set, get) => ({
         .showToast(`${count} Sesi Gratis diberikan oleh operator!${note}`, 'success');
       await ackAfterApply();
     } else if (cmd.command_type === 'reset_to_idle') {
-      set({ authorizedBoothPass: null });
+      get().clearGuestSessionEntitlements();
       useStore.getState().resetKioskSessionToStart();
       requestKioskHome();
       useStore.getState().showToast('Layar kiosk di-reset ke awal oleh operator.', 'info');
@@ -1596,8 +1675,8 @@ export const useKioskStore = create((set, get) => ({
       // MUST await ack BEFORE logout() revokes the Supabase JWT
       const acked = await get().ackRemoteCommand(cmd.id);
       if (!acked && cancelledCommandIds.has(cmd.id)) return;
+      get().clearGuestSessionEntitlements();
       set({
-        authorizedBoothPass: null,
         freeSessionCredits: 0,
         syncError: 'Sesi dikeluarkan jarak jauh (Force Logout) dari Dashboard.',
       });
@@ -1619,15 +1698,20 @@ export const useKioskStore = create((set, get) => ({
     await get().persistPartial(partial);
   },
 
-  grantBoothPass: ({ id, templateId, type }) => {
-    set({
-      authorizedBoothPass: {
-        id,
-        templateId,
-        type,
-        grantedAt: Date.now(),
-      },
+  grantBoothPass: async ({ id, templateId, type, source, orderId, transactionId }) => {
+    const pass = await authorizeBoothPass({
+      id,
+      templateId,
+      type,
+      source,
+      orderId,
+      transactionId,
+      deviceId: get().deviceId,
+      dashRegistered: Boolean(get().kioskUuid || (get().kioskModeEnabled && get().deviceId)),
     });
+    set({ authorizedBoothPass: pass });
+    await get().persistGuestSession();
+    return pass;
   },
 
   consumeFreeSessionForTemplate: (templateId) => {
@@ -1639,9 +1723,11 @@ export const useKioskStore = create((set, get) => ({
         id: `free-${Date.now()}`,
         templateId,
         type: 'free',
+        source: 'free_credit',
         grantedAt: Date.now(),
       },
     });
+    get().persistGuestSession().catch(() => {});
     return true;
   },
 
@@ -1656,8 +1742,51 @@ export const useKioskStore = create((set, get) => ({
     return true;
   },
 
-  clearBoothPass: () => {
+  verifyBoothPass: async (templateId) => {
+    if (!isPaywallActive()) return true;
+    if (get().operationMode === 'free_event') return true;
+    const pass = get().authorizedBoothPass;
+    if (!pass) return false;
+    const valid = await revalidateBoothPass({
+      pass,
+      templateId,
+      deviceId: get().deviceId,
+      dashRegistered: Boolean(get().kioskUuid || (get().kioskModeEnabled && get().deviceId)),
+    }).catch(() => false);
+    if (!valid) {
+      await get().clearBoothPass();
+      return false;
+    }
+    return true;
+  },
+
+  clearBoothPass: async () => {
+    const pass = get().authorizedBoothPass;
     set({ authorizedBoothPass: null });
+    await revokeAuthorizedBoothPass({
+      pass,
+      deviceId: get().deviceId,
+      dashRegistered: Boolean(get().kioskUuid || (get().kioskModeEnabled && get().deviceId)),
+    });
+    await get().persistGuestSession();
+  },
+
+  clearGuestSessionEntitlements: () => {
+    const pass = get().authorizedBoothPass;
+    set({
+      authorizedBoothPass: null,
+      restoredGuestSession: null,
+      pendingVoucher: null,
+      pendingVoucherCode: null,
+    });
+    revokeAuthorizedBoothPass({
+      pass,
+      deviceId: get().deviceId,
+      dashRegistered: Boolean(get().kioskUuid || (get().kioskModeEnabled && get().deviceId)),
+    }).catch(() => {});
+    if (isElectron() && window.electronAPI?.kiosk?.clearGuestSession) {
+      window.electronAPI.kiosk.clearGuestSession().catch(() => {});
+    }
   },
 
   setPendingVoucher: (voucher) => {
@@ -1684,10 +1813,8 @@ export const useKioskStore = create((set, get) => ({
   },
 
   resetLocalBindingOnLogout: async () => {
+    get().clearGuestSessionEntitlements();
     set({
-      authorizedBoothPass: null,
-      pendingVoucher: null,
-      pendingVoucherCode: null,
       freeSessionCredits: 0,
       remoteUnlockUntil: 0,
       operationMode: 'paid',
@@ -1709,3 +1836,7 @@ export const useKioskStore = create((set, get) => ({
     });
   },
 }));
+
+setKioskGuestEntitlementsClearHandler(() => {
+  useKioskStore.getState().clearGuestSessionEntitlements();
+});

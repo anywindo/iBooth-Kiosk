@@ -13,6 +13,7 @@ import { Printer, Download, ArrowLeft, RotateCcw, LogOut, SlidersHorizontal, Che
 import QRCode from 'qrcode';
 import { isElectron } from '../core/platform.js';
 import { useKioskStore, isPaywallActive } from '../store/kioskStore.js';
+import { resolveDisplayedReprintAmountIdr } from '../core/kioskPricing.js';
 import { renderLiveStripMp4, renderLiveReelMp4, renderPhotoLoopGif } from '../core/liveEncoder.js';
 import { uploadSessionToR2 } from '../core/shareService.js';
 import { reportSharedOutput } from '../core/kioskApi.js';
@@ -234,10 +235,12 @@ export default function PreviewScreen({ navigate }) {
   const [showReprintPayment, setShowReprintPayment] = useState(false);
   const kioskReprintPaymentRequired = Boolean(isKioskActive && kioskSettings?.paymentEnabled);
   const dashReprintPriceIdr = useKioskStore((s) => s.reprintPriceIdr);
-  const kioskReprintAmount =
-    Number.isInteger(dashReprintPriceIdr) && dashReprintPriceIdr >= 1000
-      ? dashReprintPriceIdr
-      : Number(kioskSettings?.paymentReprintAmountIdr ?? 15000) || 0;
+  const dashSessionPriceIdr = useKioskStore((s) => s.defaultPriceIdr);
+  const kioskReprintAmount = resolveDisplayedReprintAmountIdr({
+    reprintPriceIdr: dashReprintPriceIdr,
+    sessionPriceIdr: dashSessionPriceIdr,
+    fallbackIdr: kioskSettings?.paymentReprintAmountIdr,
+  });
   const kioskReprintPrice = (() => {
     try {
       return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(kioskReprintAmount);

@@ -4,31 +4,10 @@ import { supabase } from '../utils/supabase.js';
 import { useAuthStore } from '../store/authStore.js';
 import { useTutorialStore } from '../store/tutorialStore.js';
 import { isElectron } from './platform.js';
+import { getFirstKioskGate, getNextKioskGate } from './kioskGates.js';
+import { shouldClearGuestEntitlementsOnStepChange } from './kioskGuestSession.js';
 
-// Kiosk flow gate helpers
-export function getFirstKioskGate(kioskSettings) {
-  if (kioskSettings?.welcomeEnabled) return 'welcome';
-  if (kioskSettings?.termsEnabled) return 'terms';
-  if (kioskSettings?.paymentEnabled) return 'payment';
-  return 'active';
-}
-
-export function getNextKioskGate(currentStep, kioskSettings) {
-  const hasTimer = (Number(kioskSettings?.sessionDurationMinutes) || 0) > 0;
-  if (currentStep === 'welcome') {
-    if (kioskSettings?.termsEnabled) return 'terms';
-    if (kioskSettings?.paymentEnabled) return 'payment';
-    return hasTimer ? 'splash' : 'active';
-  }
-  if (currentStep === 'terms') {
-    if (kioskSettings?.paymentEnabled) return 'payment';
-    return hasTimer ? 'splash' : 'active';
-  }
-  if (currentStep === 'payment') {
-    return hasTimer ? 'splash' : 'active';
-  }
-  return 'active';
-}
+export { getFirstKioskGate, getNextKioskGate };
 
 // Utility to generate a unique ID
 export function uid() {
@@ -147,6 +126,15 @@ async function deleteFromCloudinary(url) {
 }
 
 let toastTimeoutId = null;
+let clearKioskGuestEntitlements = null;
+
+export function setKioskGuestEntitlementsClearHandler(handler) {
+  clearKioskGuestEntitlements = typeof handler === 'function' ? handler : null;
+}
+
+function clearRegisteredKioskGuestEntitlements() {
+  clearKioskGuestEntitlements?.();
+}
 
 export const useStore = create((set, get) => {
   const initialTemplate = loadTemplate();
@@ -536,7 +524,19 @@ export const useStore = create((set, get) => {
       set({ isKioskActive: isActive });
       useTutorialStore.getState().setKioskSessionMode(isActive);
     },
-    setKioskStep: (step) => set({ kioskStep: step }),
+    setKioskStep: (step) => {
+      const { isKioskActive, kioskStep, kioskSettings } = get();
+      // Returning to the first guest gate starts a new session, even when welcome is off.
+      if (shouldClearGuestEntitlementsOnStepChange({
+        isKioskActive,
+        previousStep: kioskStep,
+        nextStep: step,
+        kioskSettings,
+      })) {
+        clearRegisteredKioskGuestEntitlements();
+      }
+      set({ kioskStep: step });
+    },
     setKioskSessionEndsAt: (endsAt) => set({ kioskSessionEndsAt: endsAt }),
     setKioskGraceUsed: (used) => set({ kioskGraceUsed: Boolean(used) }),
     startKioskSessionTimer: () => {
@@ -570,6 +570,8 @@ export const useStore = create((set, get) => {
     }),
     resetKioskSessionToStart: () => {
       const { cameraStream, kioskSettings } = get();
+      // Single-use booth passes must not survive into the next guest, including when welcome is disabled.
+      clearRegisteredKioskGuestEntitlements();
       if (cameraStream) {
         cameraStream.getTracks().forEach((track) => track.stop());
       }

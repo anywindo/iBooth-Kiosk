@@ -6,7 +6,7 @@ import { AppShell } from '../components/AppShell.jsx';
 import { Button } from '../components/Button.jsx';
 import { useStore } from '../core/useStore.js';
 import { isElectron } from '../core/platform.js';
-import { createKioskQris, fetchKioskQrisStatus, formatRupiah, redeemKioskVoucher } from '../core/kioskApi.js';
+import { cancelKioskQris, createKioskQris, fetchKioskQrisStatus, formatRupiah, redeemKioskVoucher } from '../core/kioskApi.js';
 import { useKioskStore } from '../store/kioskStore.js';
 import { supabase } from '../utils/supabase.js';
 import notifSound from '../assets/notif.mp3';
@@ -30,6 +30,7 @@ export default function PaymentScreen({ navigate }) {
   const freeSessionCredits = useKioskStore((s) => s.freeSessionCredits);
   const pendingVoucherCode = useKioskStore((s) => s.pendingVoucherCode);
   const hasValidBoothPass = useKioskStore((s) => s.hasValidBoothPass);
+  const verifyBoothPass = useKioskStore((s) => s.verifyBoothPass);
   const clearPendingVoucher = useKioskStore((s) => s.clearPendingVoucher);
   const grantBoothPass = useKioskStore((s) => s.grantBoothPass);
   const consumeFreeSessionForTemplate = useKioskStore((s) => s.consumeFreeSessionForTemplate);
@@ -44,6 +45,36 @@ export default function PaymentScreen({ navigate }) {
   const [voucherError, setVoucherError] = useState('');
   const [appliedVoucherCode, setAppliedVoucherCode] = useState('');
   const handledPaidRef = useRef(false);
+  const pendingTxRef = useRef(null);
+  const abandonedRef = useRef(false);
+
+  const cancelPendingCharge = useCallback(async () => {
+    const pending = pendingTxRef.current;
+    pendingTxRef.current = null;
+    if (!pending || !deviceId || handledPaidRef.current) return null;
+    try {
+      return await cancelKioskQris({
+        deviceId,
+        transactionId: pending.transactionId,
+        orderId: pending.orderId,
+      });
+    } catch {
+      return null;
+    }
+  }, [deviceId]);
+
+  const leavePayment = useCallback(() => {
+    cancelPendingCharge();
+    navigate(returnTo);
+  }, [cancelPendingCharge, navigate, returnTo]);
+
+  useEffect(() => {
+    abandonedRef.current = false;
+    return () => {
+      abandonedRef.current = true;
+      cancelPendingCharge();
+    };
+  }, [cancelPendingCharge]);
 
   useEffect(() => {
     if (templateId && template?.id !== templateId) {
@@ -59,11 +90,22 @@ export default function PaymentScreen({ navigate }) {
       !kioskModeEnabled ||
       !isKioskActive ||
       operationMode === 'free_event' ||
-      hasValidBoothPass(templateId)
+      kioskSettings?.paymentEnabled === false
     ) {
       navigate(`/booth/${templateId}`, { replace: true, state: { returnTo } });
+      return;
     }
-  }, [initialized, kioskModeEnabled, isKioskActive, operationMode, hasValidBoothPass, navigate, templateId, returnTo]);
+    if (!hasValidBoothPass(templateId)) return;
+    let cancelled = false;
+    verifyBoothPass(templateId).then((valid) => {
+      if (!cancelled && valid) {
+        navigate(`/booth/${templateId}`, { replace: true, state: { returnTo } });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialized, kioskModeEnabled, isKioskActive, operationMode, kioskSettings?.paymentEnabled, hasValidBoothPass, verifyBoothPass, navigate, templateId, returnTo]);
 
   // Redeem remote free session credit immediately if available
   useEffect(() => {
@@ -98,16 +140,48 @@ export default function PaymentScreen({ navigate }) {
 
   const startQrisCharge = useCallback(async (overrideVoucherCode) => {
     if (!deviceId || handledPaidRef.current) return;
+    await cancelPendingCharge();
+    if (handledPaidRef.current || abandonedRef.current) return;
     setStatus('creating');
     setErrorMsg('');
     setTx(null);
     setQrDataUrl('');
 
     try {
+      const voucherCode =
+        typeof overrideVoucherCode === 'string' ? overrideVoucherCode.trim() : '';
       const created = await createKioskQris({
         deviceId,
-        ...(overrideVoucherCode ? { voucherCode: overrideVoucherCode } : {}),
+        ...(voucherCode ? { voucherCode } : {}),
       });
+      if (abandonedRef.current || handledPaidRef.current) {
+        if (created?.transactionId || created?.orderId) {
+          cancelKioskQris({
+            deviceId,
+            transactionId: created.transactionId,
+            orderId: created.orderId,
+          }).catch(() => {});
+        }
+        return;
+      }
+      if (created?.status === 'paid' && created.transactionId) {
+        pendingTxRef.current = null;
+        handledPaidRef.current = true;
+        setStatus('paid');
+        clearPendingVoucher();
+        await grantBoothPass({
+          id: created.transactionId,
+          templateId,
+          type: 'paid',
+          transactionId: created.transactionId,
+          orderId: created.orderId,
+        });
+        setTimeout(() => {
+          navigate(`/booth/${templateId}`, { replace: true, state: { returnTo } });
+        }, 1100);
+        return;
+      }
+      pendingTxRef.current = created;
       setTx(created);
 
       if (created.qrString) {
@@ -128,7 +202,7 @@ export default function PaymentScreen({ navigate }) {
       setStatus('error');
       setErrorMsg(err?.message || 'Gagal membuat kode QRIS.');
     }
-  }, [deviceId]);
+  }, [cancelPendingCharge, clearPendingVoucher, deviceId, grantBoothPass, navigate, returnTo, templateId]);
 
   useEffect(() => {
     if (
@@ -137,6 +211,7 @@ export default function PaymentScreen({ navigate }) {
       !isKioskActive ||
       !deviceId ||
       freeSessionCredits > 0 ||
+      kioskSettings?.paymentEnabled === false ||
       hasValidBoothPass(templateId)
     ) {
       return;
@@ -152,6 +227,7 @@ export default function PaymentScreen({ navigate }) {
     isKioskActive,
     deviceId,
     freeSessionCredits,
+    kioskSettings?.paymentEnabled,
     hasValidBoothPass,
     templateId,
     pendingVoucherCode,
@@ -159,12 +235,27 @@ export default function PaymentScreen({ navigate }) {
   ]);
 
   const handlePaidTransition = useCallback(
-    (transactionId) => {
+    async (transactionId, passOptions = {}) => {
       if (handledPaidRef.current) return;
       handledPaidRef.current = true;
+      pendingTxRef.current = null;
       setStatus('paid');
       clearPendingVoucher();
-      grantBoothPass({ id: transactionId, templateId, type: 'paid' });
+      try {
+        await grantBoothPass({
+          id: transactionId,
+          templateId,
+          type: passOptions.type || 'paid',
+          source: passOptions.source,
+          transactionId: passOptions.transactionId || transactionId,
+          orderId: passOptions.orderId || null,
+        });
+      } catch (err) {
+        handledPaidRef.current = false;
+        setStatus('error');
+        setErrorMsg(err?.message || 'Gagal mengunci sesi berbayar');
+        return;
+      }
       try {
         const audio = new Audio(notifSound);
         audio.volume = 0.8;
@@ -188,9 +279,13 @@ export default function PaymentScreen({ navigate }) {
     try {
       const preview = await redeemKioskVoucher({ deviceId, code, dryRun: true });
       if (preview.isFree) {
+        await cancelPendingCharge();
         const redeemed = await redeemKioskVoucher({ deviceId, code, dryRun: false });
         setAppliedVoucherCode(redeemed.code);
-        handlePaidTransition(`VOUCHER-${redeemed.code}`);
+        if (!redeemed.boothPassId) {
+          throw new Error('Voucher tidak dapat digunakan');
+        }
+        await handlePaidTransition(redeemed.boothPassId, { type: 'free', source: 'voucher' });
         return;
       }
       setAppliedVoucherCode(preview.code);
@@ -202,18 +297,50 @@ export default function PaymentScreen({ navigate }) {
     }
   };
 
-  // Countdown timer
+  // Countdown timer. At zero, re-check paid status before expiring so a last-second payment still unlocks the booth.
   useEffect(() => {
-    if (status !== 'waiting' || !tx?.expiresAt) return;
+    if (status !== 'waiting' || !tx?.expiresAt) return undefined;
+    let stopped = false;
+    let expiryCheckStarted = false;
+
+    const finishExpiry = async (transactionId) => {
+      if (stopped || handledPaidRef.current) return;
+      try {
+        const res = await fetchKioskQrisStatus({ transactionId });
+        if (stopped || handledPaidRef.current) return;
+        if (res?.status === 'paid') {
+          pendingTxRef.current = null;
+          handlePaidTransition(transactionId, { transactionId, orderId: tx?.orderId });
+          return;
+        }
+      } catch {
+        // Continue to cancel; cancel also re-checks Midtrans before closing the order.
+      }
+
+      if (stopped || handledPaidRef.current) return;
+      const cancelResult = await cancelPendingCharge();
+      if (stopped || handledPaidRef.current) return;
+      if (cancelResult?.status === 'paid' && transactionId) {
+        handlePaidTransition(transactionId, { transactionId, orderId: tx?.orderId });
+        return;
+      }
+      setStatus('expired');
+    };
+
     const timer = setInterval(() => {
       const remaining = Math.max(0, Math.ceil((new Date(tx.expiresAt).getTime() - Date.now()) / 1000));
       setSecondsLeft(remaining);
-      if (remaining <= 0) {
-        setStatus('expired');
-      }
+      if (remaining > 0 || expiryCheckStarted) return;
+      expiryCheckStarted = true;
+      clearInterval(timer);
+      finishExpiry(tx.transactionId);
     }, 1000);
-    return () => clearInterval(timer);
-  }, [status, tx?.expiresAt]);
+
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [status, tx?.expiresAt, tx?.transactionId, cancelPendingCharge, handlePaidTransition]);
 
   // Realtime + 4s polling fallback
   useEffect(() => {
@@ -232,7 +359,8 @@ export default function PaymentScreen({ navigate }) {
         (payload) => {
           const nextStatus = payload.new?.status;
           if (nextStatus === 'paid') {
-            handlePaidTransition(tx.transactionId);
+            pendingTxRef.current = null;
+            handlePaidTransition(tx.transactionId, { transactionId: tx.transactionId, orderId: tx.orderId });
           } else if (nextStatus === 'expired' || nextStatus === 'failed' || nextStatus === 'cancelled') {
             setStatus('expired');
           }
@@ -244,7 +372,8 @@ export default function PaymentScreen({ navigate }) {
       try {
         const res = await fetchKioskQrisStatus({ transactionId: tx.transactionId });
         if (res.status === 'paid') {
-          handlePaidTransition(tx.transactionId);
+          pendingTxRef.current = null;
+          handlePaidTransition(tx.transactionId, { transactionId: tx.transactionId, orderId: tx.orderId });
         } else if (res.status === 'expired' || res.status === 'failed' || res.status === 'cancelled') {
           setStatus('expired');
         }
@@ -266,7 +395,7 @@ export default function PaymentScreen({ navigate }) {
     <AppShell
       title="Pembayaran QRIS"
       showBackButton={true}
-      onBack={() => navigate(returnTo)}
+      onBack={leavePayment}
       hideAppearance={true}
       hideTutorial={true}
     >
@@ -367,7 +496,11 @@ export default function PaymentScreen({ navigate }) {
               {errorMsg && (
                 <p style={{ margin: 0, fontSize: '13px', opacity: 0.75 }}>{errorMsg}</p>
               )}
-              <Button variant="primary" onClick={startQrisCharge} style={{ width: '100%', marginTop: '6px' }}>
+              <Button
+                variant="primary"
+                onClick={() => startQrisCharge(appliedVoucherCode || undefined)}
+                style={{ width: '100%', marginTop: '6px' }}
+              >
                 <RefreshCw size={16} />
                 <span>Buat QRIS Baru</span>
               </Button>
@@ -431,7 +564,7 @@ export default function PaymentScreen({ navigate }) {
             <div style={{ marginTop: '14px' }}>
               <Button
                 variant="secondary"
-                onClick={() => navigate(returnTo)}
+                onClick={leavePayment}
                 style={{ width: '100%' }}
               >
                 <ArrowLeft size={16} />

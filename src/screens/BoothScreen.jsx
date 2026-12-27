@@ -321,13 +321,25 @@ export default function BoothScreen({ navigate }) {
   const kioskInitialized = useKioskStore((s) => s.initialized);
   const kioskModeEnabled = useKioskStore((s) => s.kioskModeEnabled);
   const hasValidBoothPass = useKioskStore((s) => s.hasValidBoothPass);
+  const verifyBoothPass = useKioskStore((s) => s.verifyBoothPass);
 
   useEffect(() => {
     if (!isElectron() || !kioskInitialized || !kioskModeEnabled || !isKioskActive) return;
-    if (!hasValidBoothPass(routeTemplateId || template?.id)) {
+    const templateId = routeTemplateId || template?.id;
+    if (!hasValidBoothPass(templateId)) {
       navigate('/', { replace: true });
+      return;
     }
-  }, [kioskInitialized, kioskModeEnabled, isKioskActive, hasValidBoothPass, routeTemplateId, template?.id, navigate]);
+    let cancelled = false;
+    verifyBoothPass(templateId).then((valid) => {
+      if (!cancelled && !valid) {
+        navigate('/', { replace: true });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [kioskInitialized, kioskModeEnabled, isKioskActive, hasValidBoothPass, verifyBoothPass, routeTemplateId, template?.id, navigate]);
 
   useEffect(() => {
     if (routeTemplateId && template?.id !== routeTemplateId) {

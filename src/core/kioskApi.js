@@ -104,14 +104,44 @@ export function sendKioskHeartbeat({
   });
 }
 
-export function createKioskQris({ deviceId, transactionType, amountIdr, voucherCode }) {
+export function createKioskQris({ deviceId, transactionType, voucherCode }) {
   const body = { deviceId };
   if (transactionType) body.transactionType = transactionType;
-  if (amountIdr != null) body.amountIdr = amountIdr;
-  if (voucherCode) body.voucherCode = voucherCode;
+  if (typeof voucherCode === 'string' && voucherCode.trim()) {
+    body.voucherCode = voucherCode.trim();
+  }
   return callDashApi('/api/qris/create', {
     method: 'POST',
     body,
+  });
+}
+
+export function issueKioskBoothPass({ deviceId, transactionId, templateId }) {
+  return callDashApi('/api/booth-pass/issue', {
+    method: 'POST',
+    body: {
+      deviceId,
+      transactionId,
+      ...(templateId ? { templateId } : {}),
+    },
+  });
+}
+
+export function verifyKioskBoothPass({ deviceId, passId, templateId }) {
+  return callDashApi('/api/booth-pass/verify', {
+    method: 'POST',
+    body: {
+      deviceId,
+      passId,
+      ...(templateId ? { templateId } : {}),
+    },
+  });
+}
+
+export function revokeKioskBoothPass({ deviceId, passId }) {
+  return callDashApi('/api/booth-pass/revoke', {
+    method: 'POST',
+    body: { deviceId, passId },
   });
 }
 
@@ -127,6 +157,17 @@ export function fetchKioskQrisStatus({ transactionId, orderId }) {
   if (transactionId) params.set('transactionId', transactionId);
   if (orderId) params.set('orderId', orderId);
   return callDashApi(`/api/qris/status?${params.toString()}`, { method: 'GET' });
+}
+
+export function cancelKioskQris({ deviceId, transactionId, orderId }) {
+  return callDashApi('/api/qris/cancel', {
+    method: 'POST',
+    body: {
+      deviceId,
+      ...(transactionId ? { transactionId } : {}),
+      ...(orderId ? { orderId } : {}),
+    },
+  });
 }
 
 export function fetchKioskCommand({ commandId, deviceId }) {

@@ -117,7 +117,11 @@ export function KioskTenantSettings() {
 
   return (
     <HigSettingsPane>
-      <HigSettingsHeader icon={<QrCode size={20} />} title={t('settingsTabs.paymentTitle')} />
+      <HigSettingsHeader
+        icon={<QrCode size={20} />}
+        title={t('settingsTabs.paymentTitle')}
+        subtitle={t('settingsTabs.paymentDesc')}
+      />
 
       <HigSettingsSection
         title={t('settingsTabs.tenantPayment.operationalSectionTitle')}

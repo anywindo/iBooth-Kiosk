@@ -26,17 +26,17 @@ async function invokeMidtrans(payload) {
 }
 
 export async function createQrisCharge({
-  amount,
-  merchantName = 'iBooth Studio',
   acquirer = 'gopay',
-  itemName = 'iBooth Photo Session',
-}) {
+  transactionType = 'session',
+  tenantId,
+  deviceId,
+} = {}) {
   return invokeMidtrans({
     action: 'charge',
-    amount: Math.round(Number(amount) || 0),
-    merchantName,
     acquirer,
-    itemName,
+    transactionType: transactionType === 'reprint' ? 'reprint' : 'session',
+    ...(tenantId ? { tenantId } : {}),
+    ...(deviceId ? { deviceId } : {}),
   });
 }
 
@@ -50,6 +50,27 @@ export async function getQrisStatus(orderId) {
 export async function cancelQrisTransaction(orderId) {
   return invokeMidtrans({
     action: 'cancel',
+    orderId,
+  });
+}
+
+export async function claimLegacyBoothPass(orderId) {
+  return invokeMidtrans({
+    action: 'claim_booth_pass',
+    orderId,
+  });
+}
+
+export async function verifyLegacyBoothPass(orderId) {
+  return invokeMidtrans({
+    action: 'verify_booth_pass',
+    orderId,
+  });
+}
+
+export async function revokeLegacyBoothPass(orderId) {
+  return invokeMidtrans({
+    action: 'revoke_booth_pass',
     orderId,
   });
 }

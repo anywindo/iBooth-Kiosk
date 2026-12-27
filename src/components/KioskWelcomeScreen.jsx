@@ -31,7 +31,6 @@ export function KioskWelcomeScreen({
   const { t } = useTranslation();
   const deviceId = useKioskStore((s) => s.deviceId);
   const operationMode = useKioskStore((s) => s.operationMode);
-  const grantBoothPass = useKioskStore((s) => s.grantBoothPass);
   const setPendingVoucher = useKioskStore((s) => s.setPendingVoucher);
 
   const [voucherOpen, setVoucherOpen] = useState(false);
@@ -107,32 +106,15 @@ export function KioskWelcomeScreen({
     setVoucherError('');
     try {
       const preview = await redeemKioskVoucher({ deviceId, code, dryRun: true });
-      if (preview.isFree) {
-        const redeemed = await redeemKioskVoucher({ deviceId, code, dryRun: false });
-        grantBoothPass({
-          id: `VOUCHER-${redeemed.code}`,
-          templateId: null,
-          type: 'free',
-        });
-        setPendingVoucher({
-          code: redeemed.code,
-          isFree: true,
-          discountType: preview.discountType,
-          discountValue: preview.discountValue,
-          baseAmountIdr: preview.baseAmountIdr,
-          discountIdr: preview.discountIdr ?? preview.baseAmountIdr,
-          finalAmountIdr: 0,
-        });
-      } else {
-        setPendingVoucher({
-          code: preview.code,
-          discountType: preview.discountType,
-          discountValue: preview.discountValue,
-          baseAmountIdr: preview.baseAmountIdr,
-          discountIdr: preview.discountIdr,
-          finalAmountIdr: preview.finalAmountIdr,
-        });
-      }
+      setPendingVoucher({
+        code: preview.code,
+        isFree: Boolean(preview.isFree),
+        discountType: preview.discountType,
+        discountValue: preview.discountValue,
+        baseAmountIdr: preview.baseAmountIdr,
+        discountIdr: preview.discountIdr ?? (preview.isFree ? preview.baseAmountIdr : 0),
+        finalAmountIdr: preview.isFree ? 0 : preview.finalAmountIdr,
+      });
       // Voucher applied — skip any confirmation and go straight to the next step
       setVoucherOpen(false);
       setVoucherCode('');

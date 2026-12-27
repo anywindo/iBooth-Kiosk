@@ -37,6 +37,26 @@ export function KioskRuntimeManager() {
     initKiosk();
   }, [initKiosk]);
 
+  const kioskStep = useStore((s) => s.kioskStep);
+  const kioskSessionEndsAt = useStore((s) => s.kioskSessionEndsAt);
+  const kioskSessionDurationMs = useStore((s) => s.kioskSessionDurationMs);
+  const kioskGraceUsed = useStore((s) => s.kioskGraceUsed);
+  const authorizedBoothPass = useKioskStore((s) => s.authorizedBoothPass);
+  const persistGuestSession = useKioskStore((s) => s.persistGuestSession);
+
+  useEffect(() => {
+    if (!isElectron() || !initialized) return;
+    persistGuestSession().catch(() => {});
+  }, [
+    initialized,
+    persistGuestSession,
+    kioskStep,
+    kioskSessionEndsAt,
+    kioskSessionDurationMs,
+    kioskGraceUsed,
+    authorizedBoothPass,
+  ]);
+
   useEffect(() => {
     const goHome = () => navigate('/', { replace: true });
     window.addEventListener(KIOSK_GO_HOME_EVENT, goHome);

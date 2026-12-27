@@ -11,6 +11,9 @@ import { getSyncState, saveSyncState } from '../services/sync.js';
 import {
   getKioskState,
   saveKioskState,
+  getGuestSession,
+  saveGuestSession,
+  clearGuestSession,
   incrementPrintCount,
   getAuthItem,
   setAuthItem,
@@ -641,6 +644,9 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('kiosk:getState', () => getKioskState());
   ipcMain.handle('kiosk:saveState', (_, partial) => saveKioskState(partial));
+  ipcMain.handle('kiosk:getGuestSession', () => getGuestSession());
+  ipcMain.handle('kiosk:saveGuestSession', (_, session) => saveGuestSession(session));
+  ipcMain.handle('kiosk:clearGuestSession', () => clearGuestSession());
   ipcMain.handle('kiosk:incrementPrintCount', (_, copies) => incrementPrintCount(copies));
   ipcMain.handle('kiosk:getAuthItem', (_, key) => getAuthItem(key));
   ipcMain.handle('kiosk:setAuthItem', (_, { key, value }) => setAuthItem(key, value));
