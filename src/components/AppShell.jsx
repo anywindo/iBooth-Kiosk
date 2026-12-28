@@ -3,7 +3,7 @@ import { useNavigate, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useStore, getFirstKioskGate } from '../core/useStore';
 import { useKioskStore } from '../store/kioskStore';
-import { Sun, Moon, RefreshCcw, Languages, HelpCircle, Clock, ArrowLeft } from 'lucide-react';
+import { Sun, Moon, RefreshCcw, Languages, HelpCircle, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toggleLanguage } from '../i18n.js';
 import { useTutorialStore, getTutorialStageForPath } from '../store/tutorialStore';
@@ -200,25 +200,6 @@ export function AppShell({ title, subtitle, actions, rightActions, menu, statusB
           >
             v{packageJson.version}
           </a> */}
-          {!isElectron() && !hideAuthButton && (
-            <button
-              type="button"
-              className="auth-button"
-              onClick={() => attemptNavigation(() => navigate('/'))}
-              title={t('common.goHome')}
-              aria-label={t('common.goHome')}
-              style={{
-                marginLeft: 'auto',
-                marginRight: '14px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
-            >
-              <ArrowLeft size={15} />
-              <span>{t('landingNav.home')}</span>
-            </button>
-          )}
         </div>
         <div className="menu-bar" style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, paddingLeft: '14px' }}>
           {!hideAuthButton && !hideKioskLogin && (

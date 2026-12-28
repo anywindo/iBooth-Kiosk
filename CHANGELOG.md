@@ -1,10 +1,14 @@
-## [1.0.0] - 2026-12-28 - Operator Reprint & Print Export Settings
+## [1.0.0] - 2026-12-28 - Kiosk Payments, Booth Passes & Device Sync
 
 ### Changelogs
 - Fixed the booth countdown sound not playing in the packaged app by decoding asset file names that contain spaces.
 - Added operator-only reprint in Event Mode: hold Printed or press Ctrl+Shift+P, then enter the settings PIN. Dash can also send a reprint-last-photo command.
 - Fixed printer output ignoring Dash export settings, including print bleed, PPI, and colour mode on photo prints and test prints.
+- Hardened kiosk QRIS payments, server-issued booth passes, voucher redemption, and Dash session pricing.
+- Bound paid kiosk sessions to persisted booth passes and cleared guest entitlements between sessions.
+- Applied device price overrides at registration and aligned reprint pricing with Dash.
 - Updated release metadata to `1.0.0`.
+- Removed the hosted marketing site, SEO pages, and Vercel analytics now that iBooth runs as an Electron kiosk app.
 
 ## [0.0.9] - 2026-12-26 - Release Metadata
 

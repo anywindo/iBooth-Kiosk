@@ -89,11 +89,7 @@ cd iBooth
 # 2. Install dependencies
 npm install
 
-# 3. Start the development servers
-# Terminal 1: Run the web interface (Vite)
-npm run dev
-
-# Terminal 2: Run the Electron desktop app wrapping Vite
+# 3. Start the Electron desktop app
 npm run electron:dev
 ```
 
@@ -112,7 +108,7 @@ npm run electron:dist:win
 iBooth's architecture isolates the frontend UI from the desktop operating system context for security and performance.
 
 * `src/` - The React frontend application.
-  * `src/screens/` - Major views (Landing, Editor, Booth, Preview, Profile).
+  * `src/screens/` - Major views (Catalog, Editor, Booth, Preview, Profile).
   * `src/core/` - Canvas rendering engine (`canvas-renderer.js`), state store, and constants.
 * `electron/` - Desktop backend processes.
   * `electron/main/` - Electron main process and window management.

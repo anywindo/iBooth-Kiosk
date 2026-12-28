@@ -1,7 +1,6 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
-import { Analytics } from '@vercel/analytics/react';
 import BoothScreen from './screens/BoothScreen.jsx';
 import PreviewScreen from './screens/PreviewScreen.jsx';
 import CatalogScreen from './screens/CatalogScreen.jsx';
@@ -23,16 +22,11 @@ import { UpdateManager } from './components/UpdateManager.jsx';
 import { KioskRuntimeManager } from './components/KioskRuntimeManager.jsx';
 import { useKioskStore } from './store/kioskStore.js';
 import { ViewportGuard } from './components/ViewportGuard.jsx';
-import { usePageSeo } from './hooks/usePageSeo.js';
-import { getRouteSeoConfig } from './utils/seo.js';
-import { setLanguage } from './i18n.js';
 import i18n from './i18n.js';
 
-const loadLanding = () => import('./screens/LandingScreen.jsx');
 const loadEditor = () => import('./screens/EditorScreen.jsx');
 const loadProfile = () => import('./screens/ProfileScreen.jsx');
 
-const LandingScreen = lazy(loadLanding);
 const EditorScreen = lazy(loadEditor);
 const ProfileScreen = lazy(loadProfile);
 const PaymentScreen = lazy(() => import('./screens/PaymentScreen.jsx'));
@@ -40,13 +34,7 @@ const ResetPasswordScreen = lazy(() => import('./screens/ResetPasswordScreen.jsx
 const AuthScreen = lazy(() => import('./screens/AuthScreen.jsx'));
 const PrivacyScreen = lazy(() => import('./screens/PrivacyScreen.jsx'));
 const TermsScreen = lazy(() => import('./screens/TermsScreen.jsx'));
-const DownloadScreen = lazy(() => import('./screens/DownloadScreen.jsx'));
-const InfoScreen = lazy(() => import('./screens/InfoScreen.jsx'));
-const ProductsScreen = lazy(() => import('./screens/ProductsScreen.jsx'));
 const ShareSessionScreen = lazy(() => import('./screens/ShareSessionScreen.jsx'));
-
-// Web visitors land on the marketing page, so start fetching it alongside the main bundle
-if (!isElectron()) loadLanding();
 
 const ProtectedRoute = ({ children, redirectTo = '/' }) => {
   const isAuthenticated = useAuthStore(state => state.isAuthenticated);
@@ -125,13 +113,6 @@ function AppContent() {
   const wasSettingsRouteRef = useRef(false);
   const freeVoucherCommitRef = useRef(null);
 
-  const seoConfig = useMemo(() => {
-    const cfg = getRouteSeoConfig(location.pathname);
-    return cfg.managedByScreen ? null : cfg;
-  }, [location.pathname]);
-
-  usePageSeo(seoConfig);
-
   // Warm the operator screens once the kiosk is idle so opening Settings or the Editor never waits on a chunk
   useEffect(() => {
     if (!isElectron()) return undefined;
@@ -146,13 +127,6 @@ function AppContent() {
     const timer = setTimeout(warm, 2000);
     return () => clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    // The /id routes show the Indonesian site.
-    if (location.pathname === '/id' || location.pathname.startsWith('/id/')) {
-      setLanguage('id');
-    }
-  }, [location.pathname]);
 
   useEffect(() => {
     // In Electron, auth is immediate and local
@@ -438,18 +412,7 @@ function AppContent() {
       <Suspense fallback={null}>
       <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
-        <Route
-          path="/"
-          element={isElectron() ? <CatalogScreen navigate={navigate} /> : <LandingScreen navigate={navigate} />}
-        />
-        <Route
-          path="/id"
-          element={isElectron() ? <CatalogScreen navigate={navigate} /> : <LandingScreen navigate={navigate} />}
-        />
-        <Route
-          path="/id/"
-          element={isElectron() ? <CatalogScreen navigate={navigate} /> : <LandingScreen navigate={navigate} />}
-        />
+        <Route path="/" element={<CatalogScreen navigate={navigate} />} />
         <Route 
           path="/editor" 
           element={
@@ -462,17 +425,8 @@ function AppContent() {
             )
           } 
         />
-        <Route
-          path="/catalog"
-          element={isElectron() ? <Navigate to={`/${location.search}`} replace /> : <CatalogScreen navigate={navigate} />}
-        />
+        <Route path="/catalog" element={<Navigate to={`/${location.search}`} replace />} />
         <Route path="/share" element={<Navigate to={`/${location.search}`} replace />} />
-        <Route path="/download" element={<DownloadScreen />} />
-        <Route path="/id/download" element={<DownloadScreen />} />
-        <Route path="/products" element={<ProductsScreen />} />
-        <Route path="/id/products" element={<ProductsScreen />} />
-        <Route path="/info" element={<InfoScreen />} />
-        <Route path="/id/info" element={<InfoScreen />} />
         <Route path="/s/:sessionId" element={<ShareSessionScreen />} />
         <Route path="/payment/:templateId" element={<PaymentScreen navigate={navigate} />} />
         <Route path="/booth" element={<BoothScreen navigate={navigate} />} />
@@ -500,6 +454,7 @@ function AppContent() {
         <Route path="/reset-password" element={<ResetPasswordScreen navigate={navigate} />} />
         <Route path="/privacy" element={<PrivacyScreen />} />
         <Route path="/terms" element={<TermsScreen />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </AnimatePresence>
       </Suspense>
@@ -543,7 +498,6 @@ export default function App() {
         <Toast />
         <UpdateManager />
         <KioskRuntimeManager />
-        <Analytics />
       </ViewportGuard>
     </BrowserRouter>
   );
