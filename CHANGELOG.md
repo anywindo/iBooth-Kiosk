@@ -1,8 +1,10 @@
-## [0.1.0] - 2026-12-28 - Operator Reprint & Print Export Settings
+## [1.0.0] - 2026-12-28 - Operator Reprint & Print Export Settings
 
 ### Changelogs
+- Fixed the booth countdown sound not playing in the packaged app by decoding asset file names that contain spaces.
 - Added operator-only reprint in Event Mode: hold Printed or press Ctrl+Shift+P, then enter the settings PIN. Dash can also send a reprint-last-photo command.
 - Fixed printer output ignoring Dash export settings, including print bleed, PPI, and colour mode on photo prints and test prints.
+- Updated release metadata to `1.0.0`.
 
 ## [0.0.9] - 2026-12-26 - Release Metadata
 

@@ -8,6 +8,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import { initStorage, listTemplates, saveTemplate, deleteTemplate, importFrame, getPendingDashSync, syncManagedTemplates } from '../services/fileStorage.js';
 import { printImage, convertToCmyk, getPrinterOptions } from '../services/printer.js';
 import { getSyncState, saveSyncState } from '../services/sync.js';
+import { resolveRendererStaticPath } from '../services/rendererStaticPath.js';
 import {
   getKioskState,
   saveKioskState,
@@ -402,19 +403,9 @@ function startLocalServer() {
 
         // Handle production static files (replaces file:// origin for Turnstile)
         if (!is.dev) {
-          let reqPath = parsedUrl.pathname;
-          if (reqPath === '/') reqPath = '/index.html';
-
           const rendererRoot = resolvePath(__dirname, '../renderer');
-          let staticPath = resolvePath(rendererRoot, `.${reqPath}`);
-          if (
-            (!staticPath.startsWith(rendererRoot + pathSep) && staticPath !== rendererRoot) ||
-            !fs.existsSync(staticPath) ||
-            fs.statSync(staticPath).isDirectory()
-          ) {
-            staticPath = join(rendererRoot, 'index.html'); // SPA fallback
-          }
-          
+          const staticPath = resolveRendererStaticPath(rendererRoot, parsedUrl.pathname); // SPA fallback for unknown paths
+
           const ext = extname(staticPath).toLowerCase();
           const mimeTypes = {
             '.html': 'text/html',
