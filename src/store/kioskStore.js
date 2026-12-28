@@ -20,10 +20,12 @@ import {
   revokeAuthorizedBoothPass,
 } from '../core/kioskBoothPass.js';
 import { DEFAULT_EXPORT_SETTINGS, DEFAULT_KIOSK_SETTINGS } from '../core/constants.js';
+import { applyBleedToCanvas, resolveActiveExportSettings } from '../core/exportCompose.js';
 import notifSound from '../assets/notif.mp3';
 
 const processedCommandIds = new Set();
 const cancelledCommandIds = new Set();
+let previewReprintHandler = null;
 
 export const KIOSK_GO_HOME_EVENT = 'ibooth:kiosk-go-home';
 
@@ -309,18 +311,21 @@ function playNotifTone() {
   }
 }
 
-function createTestPrintDataUrl({ deviceName, deviceId }) {
+function createTestPrintDataUrl({ deviceName, deviceId, exportSettings } = {}) {
+  const settings = resolveActiveExportSettings(exportSettings);
+  const scale = (Number(settings.ppi) || 300) / 300;
   const canvas = document.createElement('canvas');
-  canvas.width = 1200;
-  canvas.height = 1800;
+  canvas.width = Math.round(1200 * scale);
+  canvas.height = Math.round(1800 * scale);
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
+  ctx.scale(scale, scale);
 
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, 1200, 1800);
 
   ctx.fillStyle = '#6000ff';
-  ctx.fillRect(0, 0, canvas.width, 180);
+  ctx.fillRect(0, 0, 1200, 180);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 56px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -341,7 +346,7 @@ function createTestPrintDataUrl({ deviceName, deviceId }) {
 
   // CMYK & RGB calibration bars
   const swatches = ['#00bcd4', '#e91e63', '#ffeb3b', '#111118', '#ef4444', '#22c55e', '#3b82f6'];
-  const barW = Math.floor((canvas.width - 160) / swatches.length);
+  const barW = Math.floor((1200 - 160) / swatches.length);
   swatches.forEach((color, idx) => {
     ctx.fillStyle = color;
     ctx.fillRect(80 + idx * barW, 560, barW - 12, 160);
@@ -349,9 +354,15 @@ function createTestPrintDataUrl({ deviceName, deviceId }) {
 
   ctx.strokeStyle = '#d2d2df';
   ctx.lineWidth = 4;
-  ctx.strokeRect(40, 40, canvas.width - 80, canvas.height - 80);
+  ctx.strokeRect(40, 40, 1200 - 80, 1800 - 80);
 
-  return canvas.toDataURL('image/png');
+  const composed = applyBleedToCanvas(canvas, {
+    includeBleed: settings.includeBleed,
+    bleedMm: settings.bleed,
+    ppi: settings.ppi,
+    bleedColor: settings.bleedColor,
+  });
+  return composed.canvas.toDataURL('image/png');
 }
 
 function getUserMediaWithTimeout(constraints, timeoutMs = 6000) {
@@ -587,6 +598,7 @@ export const useKioskStore = create((set, get) => ({
   restoredGuestSession: null,
   pendingVoucher: null,
   pendingVoucherCode: null,
+  lastPrintImage: null,
   remoteUnlockUntil: 0,
   rememberMe: true,
   rememberedEmail: '',
@@ -1240,6 +1252,52 @@ export const useKioskStore = create((set, get) => ({
     }
   },
 
+  rememberLastPrintImage: (imageDataUrl) => {
+    if (typeof imageDataUrl === 'string' && imageDataUrl.startsWith('data:image/')) {
+      set({ lastPrintImage: imageDataUrl });
+    }
+  },
+
+  clearLastPrintImage: () => {
+    set({ lastPrintImage: null });
+  },
+
+  registerPreviewReprintHandler: (handler) => {
+    previewReprintHandler = typeof handler === 'function' ? handler : null;
+  },
+
+  requestOperatorReprint: async ({ copies = 1 } = {}) => {
+    if (typeof previewReprintHandler === 'function') {
+      return previewReprintHandler({ copies });
+    }
+
+    const imagePath = get().lastPrintImage;
+    if (!imagePath) {
+      return { ok: false, error: 'no_photo' };
+    }
+
+    const ps = useStore.getState().printerSettings;
+    if (!isElectron() || !window.electronAPI?.print?.printImage || !ps?.deviceName) {
+      return { ok: false, error: 'printer' };
+    }
+
+    try {
+      const exportSettings = resolveActiveExportSettings(useStore.getState().exportSettings);
+      await window.electronAPI.print.printImage({
+        imagePath,
+        deviceName: ps.deviceName,
+        copies: Math.max(1, Number(copies) || 1),
+        silent: true,
+        colorMode: exportSettings.colorMode,
+        printerOptions: ps?.optionsByPrinter?.[ps.deviceName] || {},
+      });
+      await get().recordPrintJob(Math.max(1, Number(copies) || 1));
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'print_failed' };
+    }
+  },
+
   refreshScheduleLock: () => {
     const lockState = resolveDeviceLockState(
       {
@@ -1406,9 +1464,11 @@ export const useKioskStore = create((set, get) => ({
         await ackAfterApply();
         return;
       }
+      const exportSettings = resolveActiveExportSettings(useStore.getState().exportSettings);
       const dataUrl = createTestPrintDataUrl({
         deviceName: get().deviceName,
         deviceId: get().deviceId,
+        exportSettings,
       });
       if (!dataUrl) {
         await ackAfterApply();
@@ -1420,6 +1480,7 @@ export const useKioskStore = create((set, get) => ({
           deviceName: ps.deviceName,
           copies: 1,
           silent: true,
+          colorMode: exportSettings.colorMode,
           printerOptions: ps?.optionsByPrinter?.[ps.deviceName] || {},
         });
         await get().recordPrintJob(1);
@@ -1428,6 +1489,30 @@ export const useKioskStore = create((set, get) => ({
         useStore
           .getState()
           .showToast(err?.message || 'Test print gagal dijalankan.', 'error');
+      }
+      await ackAfterApply();
+    } else if (cmd.command_type === 'reprint_last') {
+      const result = await get().requestOperatorReprint({ copies: 1 });
+      if (result?.ok) {
+        useStore.getState().showToast('Foto terakhir dicetak ulang oleh operator.', 'success');
+      } else if (result?.error === 'no_photo') {
+        useStore
+          .getState()
+          .showToast('Cetak ulang gagal: tidak ada foto sesi yang bisa dicetak.', 'error');
+      } else if (result?.error === 'printer') {
+        useStore
+          .getState()
+          .showToast('Cetak ulang gagal: printer belum dipilih di pengaturan kiosk.', 'error');
+      } else if (result?.error === 'busy') {
+        useStore.getState().showToast('Cetak ulang gagal: printer masih mencetak.', 'error');
+      } else if (result?.error === 'not_printed') {
+        useStore
+          .getState()
+          .showToast('Cetak ulang gagal: tamu belum mencetak foto sesi ini.', 'error');
+      } else {
+        useStore
+          .getState()
+          .showToast(result?.error || 'Cetak ulang gagal dijalankan.', 'error');
       }
       await ackAfterApply();
     } else if (cmd.command_type === 'reload_ui') {
@@ -1778,6 +1863,7 @@ export const useKioskStore = create((set, get) => ({
       restoredGuestSession: null,
       pendingVoucher: null,
       pendingVoucherCode: null,
+      lastPrintImage: null,
     });
     revokeAuthorizedBoothPass({
       pass,

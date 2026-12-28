@@ -703,7 +703,11 @@
       "printing": "Mencetak...",
       "printed": "Sudah Dicetak",
       "reprint": "Cetak Ulang",
-      "reprintNotice": "Cetak ulang dikenakan biaya {{price}}"
+      "reprintNotice": "Cetak ulang dikenakan biaya {{price}}",
+      "operatorReprintTitle": "Cetak Ulang Operator",
+      "operatorReprintSubtitle": "Masukkan PIN setelan untuk mencetak ulang foto tamu ini.",
+      "operatorReprintSubmit": "Cetak Ulang",
+      "operatorPinRequired": "Atur PIN setelan dulu sebelum mencetak ulang sebagai operator."
     }
   },
   "settingsTabs": {
@@ -825,7 +829,7 @@
     "paymentOn": "Aktif (Berbayar)",
     "paymentOff": "Nonaktif (Gratis / Acara)",
     "paymentModeOnDesc": "Mode operasi Dash berbayar, jadi tamu menyelesaikan QRIS sebelum sesi dimulai.",
-    "paymentModeOffDesc": "Mode operasi Dash adalah acara gratis, jadi layar pembayaran dilewati.",
+    "paymentModeOffDesc": "Mode operasi Dash adalah acara gratis, jadi layar pembayaran dilewati. Setelah cetak pertama, tahan tombol Sudah Dicetak atau tekan Ctrl+Shift+P, lalu masukkan PIN untuk cetak ulang operator.",
     "previewPayment": "Pratinjau Pembayaran",
     "merchantName": "Nama Merchant",
     "priceIdr": "Harga Sesi (IDR)",

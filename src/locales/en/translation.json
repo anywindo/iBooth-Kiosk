@@ -693,7 +693,11 @@
       "printing": "Printing...",
       "printed": "Printed",
       "reprint": "Reprint",
-      "reprintNotice": "Reprint costs {{price}}"
+      "reprintNotice": "Reprint costs {{price}}",
+      "operatorReprintTitle": "Operator Reprint",
+      "operatorReprintSubtitle": "Enter the settings PIN to reprint this guest photo.",
+      "operatorReprintSubmit": "Reprint",
+      "operatorPinRequired": "Set a settings PIN before reprinting as an operator."
     }
   },
   "settingsTabs": {
@@ -815,7 +819,7 @@
     "paymentOn": "On (Paid)",
     "paymentOff": "Off (Free / Event)",
     "paymentModeOnDesc": "Dash operation mode is paid, so guests complete QRIS before the session starts.",
-    "paymentModeOffDesc": "Dash operation mode is free event, so the payment screen is skipped.",
+    "paymentModeOffDesc": "Dash operation mode is free event, so the payment screen is skipped. After the first print, hold Printed or press Ctrl+Shift+P, then enter the PIN for an operator reprint.",
     "previewPayment": "Preview Payment",
     "merchantName": "Merchant Name",
     "priceIdr": "Session Price (IDR)",

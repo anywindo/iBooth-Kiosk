@@ -8,12 +8,21 @@ import { Button } from '../components/Button.jsx';
 import TemplateCanvas from '../components/TemplateCanvas.jsx';
 import Dialog from '../components/Dialog.jsx';
 import { KioskPaymentScreen } from '../components/KioskPaymentScreen.jsx';
+import { PinLockOverlay } from '../components/PinLockOverlay.jsx';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Printer, Download, ArrowLeft, RotateCcw, LogOut, SlidersHorizontal, ChevronDown, ZoomIn, ZoomOut, Maximize, Minus, Plus, QrCode, Film, Image as ImageIcon, Images, Copy, Check, Loader2, Play, Pause, Clapperboard } from 'lucide-react';
 import QRCode from 'qrcode';
 import { isElectron } from '../core/platform.js';
 import { useKioskStore, isPaywallActive } from '../store/kioskStore.js';
 import { resolveDisplayedReprintAmountIdr } from '../core/kioskPricing.js';
+import { hasSettingsPin, verifySettingsPin } from '../core/settingsPin.js';
+import { canOfferOperatorReprint, OPERATOR_REPRINT_HOLD_MS } from '../core/operatorReprint.js';
+import {
+  composeExportCanvas,
+  doubleStripCanvas,
+  loadExportImage,
+  resolveActiveExportSettings,
+} from '../core/exportCompose.js';
 import { renderLiveStripMp4, renderLiveReelMp4, renderPhotoLoopGif } from '../core/liveEncoder.js';
 import { uploadSessionToR2 } from '../core/shareService.js';
 import { reportSharedOutput } from '../core/kioskApi.js';
@@ -233,6 +242,12 @@ export default function PreviewScreen({ navigate }) {
   const [printCopies, setPrintCopies] = useState(1);
   const [printState, setPrintState] = useState('idle'); // 'idle' | 'printing' | 'printed'
   const [showReprintPayment, setShowReprintPayment] = useState(false);
+  const [showOperatorReprintPin, setShowOperatorReprintPin] = useState(false);
+  const printStateRef = useRef(printState);
+  const printFinalRef = useRef(null);
+  const operatorHoldTimerRef = useRef(null);
+  const operatorHoldTriggeredRef = useRef(false);
+  printStateRef.current = printState;
   const kioskReprintPaymentRequired = Boolean(isKioskActive && kioskSettings?.paymentEnabled);
   const dashReprintPriceIdr = useKioskStore((s) => s.reprintPriceIdr);
   const dashSessionPriceIdr = useKioskStore((s) => s.defaultPriceIdr);
@@ -249,6 +264,11 @@ export default function PreviewScreen({ navigate }) {
     }
   })();
   const kioskPrintLocked = Boolean(isKioskActive && printState === 'printed' && !kioskReprintPaymentRequired);
+  const operatorReprintAvailable = canOfferOperatorReprint({
+    isKioskActive,
+    printState,
+    disablePrinting,
+  });
   const isBackToBoothLocked = isKioskActive && printState !== 'idle';
   const configuredMaxCopies = isKioskActive ? (Number(kioskSettings?.maxPrintCopies) || 0) : 0;
   const maxAllowedCopies = configuredMaxCopies > 0 ? Math.min(99, configuredMaxCopies) : 99;
@@ -256,6 +276,24 @@ export default function PreviewScreen({ navigate }) {
   useEffect(() => {
     setPrintCopies((c) => Math.min(c, maxAllowedCopies));
   }, [maxAllowedCopies]);
+
+  useEffect(() => {
+    if (!isKioskActive || !exportSettings) return;
+    const next = resolveActiveExportSettings(exportSettings, {
+      format,
+      ppi,
+      colorMode,
+      includeBleed,
+      bleed: previewBleed,
+      bleedColor: previewBleedColor,
+    });
+    setFormat(next.format);
+    setPpi(next.ppi);
+    setColorMode(next.colorMode);
+    setIncludeBleed(next.includeBleed);
+    setPreviewBleed(next.bleed);
+    setPreviewBleedColor(next.bleedColor);
+  }, [isKioskActive, exportSettings]);
 
   // Live Photo & QR Share state
   const [activeTab, setActiveTab] = useState('photo'); // 'photo' | 'live' | 'reel' | 'gif'
@@ -820,7 +858,12 @@ export default function PreviewScreen({ navigate }) {
   }
 
   function handlePrintClick() {
+    if (operatorHoldTriggeredRef.current) {
+      operatorHoldTriggeredRef.current = false;
+      return;
+    }
     if (printState === 'printing') return;
+    if (kioskPrintLocked) return;
     if (printState === 'printed' && kioskReprintPaymentRequired) {
       setShowReprintPayment(true);
       return;
@@ -828,21 +871,82 @@ export default function PreviewScreen({ navigate }) {
     printFinal();
   }
 
-  function printFinal(force = false) {
-    if (printState === 'printing') return;
-    if (!force && printState !== 'idle') return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  function clearOperatorHoldTimer() {
+    if (operatorHoldTimerRef.current) {
+      clearTimeout(operatorHoldTimerRef.current);
+      operatorHoldTimerRef.current = null;
+    }
+  }
 
-    // For CMYK mode, create a converted copy of the canvas
-    let printCanvas = canvas;
-    if (colorMode === 'cmyk') {
-      printCanvas = document.createElement('canvas');
-      printCanvas.width = canvas.width;
-      printCanvas.height = canvas.height;
-      const pCtx = printCanvas.getContext('2d');
-      pCtx.drawImage(canvas, 0, 0);
-      const imageData = pCtx.getImageData(0, 0, printCanvas.width, printCanvas.height);
+  function openOperatorReprintPin() {
+    if (!operatorReprintAvailable || printState === 'printing') return;
+    if (!hasSettingsPin()) {
+      showToast(t('kiosk.print.operatorPinRequired'), 'warning');
+      return;
+    }
+    setShowOperatorReprintPin(true);
+  }
+
+  function startOperatorHold() {
+    if (!operatorReprintAvailable || printState === 'printing') return;
+    clearOperatorHoldTimer();
+    operatorHoldTriggeredRef.current = false;
+    operatorHoldTimerRef.current = setTimeout(() => {
+      operatorHoldTriggeredRef.current = true;
+      openOperatorReprintPin();
+    }, OPERATOR_REPRINT_HOLD_MS);
+  }
+
+  function getPrintExportSettings() {
+    if (isKioskActive) {
+      return resolveActiveExportSettings(useStore.getState().exportSettings, {
+        format,
+        ppi,
+        colorMode,
+        includeBleed,
+        bleed: previewBleed,
+        bleedColor: previewBleedColor,
+      });
+    }
+    return {
+      format,
+      ppi,
+      colorMode,
+      includeBleed,
+      bleed: previewBleed,
+      bleedColor: previewBleedColor,
+    };
+  }
+
+  async function buildPrintCanvas() {
+    const settings = getPrintExportSettings();
+    if (!session.image) {
+      const canvas = canvasRef.current;
+      if (!canvas) throw new Error('no_photo');
+      return { canvas, bleedPixels: settings.includeBleed ? bleedPixels : 0, settings };
+    }
+
+    const image = await loadExportImage(session.image);
+    const composed = composeExportCanvas({
+      image,
+      width: output.width,
+      height: output.height,
+      dpi: output.dpi,
+      ppi: settings.ppi,
+      includeBleed: settings.includeBleed,
+      bleedMm: settings.bleed,
+      bleedColor: settings.bleedColor,
+      format: settings.format,
+    });
+
+    let printCanvas = composed.canvas;
+    if (settings.colorMode === 'cmyk') {
+      const converted = document.createElement('canvas');
+      converted.width = printCanvas.width;
+      converted.height = printCanvas.height;
+      const pCtx = converted.getContext('2d');
+      pCtx.drawImage(printCanvas, 0, 0);
+      const imageData = pCtx.getImageData(0, 0, converted.width, converted.height);
       const pixels = imageData.data;
       for (let i = 0; i < pixels.length; i += 4) {
         const r = pixels[i] / 255;
@@ -861,70 +965,79 @@ export default function PreviewScreen({ navigate }) {
         }
       }
       pCtx.putImageData(imageData, 0, 0);
+      printCanvas = converted;
+    }
+
+    return { canvas: printCanvas, bleedPixels: composed.bleedPixels, settings };
+  }
+
+  async function printFinal(force = false, copiesOverride = null) {
+    if (printState === 'printing') return Promise.resolve({ ok: false, error: 'busy' });
+    if (!force && printState !== 'idle') return Promise.resolve({ ok: false, error: 'not_printed' });
+
+    const restoreState = force ? 'printed' : 'idle';
+    setPrintState('printing');
+
+    let printCanvas;
+    let printBleedPixels = 0;
+    let printSettings;
+    try {
+      const built = await buildPrintCanvas();
+      printCanvas = built.canvas;
+      printBleedPixels = built.bleedPixels;
+      printSettings = built.settings;
+    } catch (err) {
+      setPrintState(restoreState);
+      return { ok: false, error: err?.message === 'no_photo' ? 'no_photo' : (err?.message || 'no_photo') };
     }
 
     // Perform strip doubling side-by-side on 4x6 sheet if this is a 2x6 strip preset (height/width ratio > 2.2)
     const isStrip = output.width > 0 && (output.height / output.width) > 2.2;
-    let finalCanvas = printCanvas;
-
-    if (isStrip) {
-      const bPixels = includeBleed ? bleedPixels : 0;
-      const stripInnerWidth = Math.max(1, printCanvas.width - 2 * bPixels);
-      const doubleCanvas = document.createElement('canvas');
-      doubleCanvas.width = stripInnerWidth * 2 + 2 * bPixels;
-      doubleCanvas.height = printCanvas.height;
-      const dCtx = doubleCanvas.getContext('2d');
-      // Left strip: outer left bleed + strip content (no inner right bleed)
-      dCtx.drawImage(
-        printCanvas,
-        0, 0, bPixels + stripInnerWidth, printCanvas.height,
-        0, 0, bPixels + stripInnerWidth, printCanvas.height
-      );
-      // Right strip: strip content + outer right bleed (no inner left bleed)
-      dCtx.drawImage(
-        printCanvas,
-        bPixels, 0, stripInnerWidth + bPixels, printCanvas.height,
-        bPixels + stripInnerWidth, 0, stripInnerWidth + bPixels, printCanvas.height
-      );
-      finalCanvas = doubleCanvas;
-    }
+    const finalCanvas = isStrip ? doubleStripCanvas(printCanvas, printBleedPixels) : printCanvas;
 
     const ps = useStore.getState().printerSettings;
     logTemplateEvent(template.id, 'print', {
       copies: ps.enabled ? (ps.copies || 1) : 1,
-      colorMode
+      colorMode: printSettings.colorMode
     });
 
-    const rawCopies = Math.min(maxAllowedCopies, Math.max(1, printCopies || 1));
+    const rawCopies = Math.min(
+      maxAllowedCopies,
+      Math.max(1, copiesOverride != null ? copiesOverride : printCopies || 1)
+    );
     const targetCopies = isStrip ? Math.ceil(rawCopies / 2) : rawCopies;
 
     if (isElectron()) {
       const ps = useStore.getState().printerSettings;
       const showToast = useStore.getState().showToast;
-      setPrintState('printing');
+      const imagePath = finalCanvas.toDataURL('image/png');
       showToast(t('toasts.sendingToPrinter'), 'info');
 
-      window.electronAPI.print.printImage({
-        imagePath: finalCanvas.toDataURL('image/png'),
+      return window.electronAPI.print.printImage({
+        imagePath,
         silent: ps.enabled && !!ps.deviceName,
         deviceName: ps.enabled ? ps.deviceName : '',
         copies: targetCopies,
+        colorMode: printSettings.colorMode,
         printerOptions: ps.enabled && ps.deviceName ? (ps.optionsByPrinter?.[ps.deviceName] || {}) : {}
       })
         .then(() => {
           setPrintState('printed');
           showToast(t('toasts.printedSuccess'), 'success');
+          useKioskStore.getState().rememberLastPrintImage(imagePath);
           useKioskStore.getState().recordPrintJob(targetCopies);
+          return { ok: true };
         })
         .catch(err => {
-          setPrintState('idle');
+          setPrintState(restoreState);
           console.error('Print failed:', err);
           showToast(t('toasts.printFailed', { error: err.message || err }), 'danger');
+          return { ok: false, error: err?.message || 'print_failed' };
         });
-      return;
     }
 
     setPrintState('printed');
+    useKioskStore.getState().rememberLastPrintImage(finalCanvas.toDataURL('image/png'));
     const win = window.open('', '_blank', 'width=900,height=1200');
     if (!win) return;
     const dataUrl = finalCanvas.toDataURL('image/png');
@@ -947,7 +1060,48 @@ export default function PreviewScreen({ navigate }) {
     win.document.close();
     win.focus();
     setTimeout(() => win.print(), 250);
+    return Promise.resolve({ ok: true });
   }
+
+  printFinalRef.current = printFinal;
+
+  useEffect(() => {
+    if (!isKioskActive) {
+      useKioskStore.getState().registerPreviewReprintHandler(null);
+      return undefined;
+    }
+
+    useKioskStore.getState().registerPreviewReprintHandler(async ({ copies } = {}) => {
+      if (printStateRef.current === 'printing') {
+        return { ok: false, error: 'busy' };
+      }
+      if (printStateRef.current !== 'printed') {
+        return { ok: false, error: 'not_printed' };
+      }
+      const reprint = printFinalRef.current;
+      if (typeof reprint !== 'function') {
+        return { ok: false, error: 'no_photo' };
+      }
+      return reprint(true, copies || 1);
+    });
+
+    return () => {
+      useKioskStore.getState().registerPreviewReprintHandler(null);
+      clearOperatorHoldTimer();
+    };
+  }, [isKioskActive]);
+
+  useEffect(() => {
+    if (!operatorReprintAvailable) return undefined;
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        openOperatorReprintPin();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [operatorReprintAvailable, printState]);
 
   return (
     <AppShell
@@ -1286,8 +1440,12 @@ export default function PreviewScreen({ navigate }) {
                   type="button"
                   className="primary touch-action-btn touch-action-hero"
                   onClick={handlePrintClick}
-                  disabled={printState === 'printing' || kioskPrintLocked}
-                  style={(printState === 'printing' || kioskPrintLocked) ? { opacity: 0.5, filter: 'grayscale(1)', cursor: 'not-allowed' } : undefined}
+                  onPointerDown={startOperatorHold}
+                  onPointerUp={clearOperatorHoldTimer}
+                  onPointerLeave={clearOperatorHoldTimer}
+                  onPointerCancel={clearOperatorHoldTimer}
+                  disabled={printState === 'printing'}
+                  style={(printState === 'printing' || kioskPrintLocked) ? { opacity: 0.5, filter: 'grayscale(1)', cursor: kioskPrintLocked ? 'pointer' : 'not-allowed' } : undefined}
                 >
                   <Printer size={22} />
                   <span>
@@ -1713,6 +1871,25 @@ export default function PreviewScreen({ navigate }) {
           onCancel={() => setShowReprintPayment(false)}
         />
       )}
+
+      <AnimatePresence>
+        {showOperatorReprintPin && (
+          <PinLockOverlay
+            mode="unlock"
+            title={t('kiosk.print.operatorReprintTitle')}
+            subtitle={t('kiosk.print.operatorReprintSubtitle')}
+            submitLabel={t('kiosk.print.operatorReprintSubmit')}
+            onVerify={async (pin) => {
+              const ok = await verifySettingsPin(pin);
+              if (!ok) return false;
+              setShowOperatorReprintPin(false);
+              await printFinal(true);
+              return true;
+            }}
+            onCancel={() => setShowOperatorReprintPin(false)}
+          />
+        )}
+      </AnimatePresence>
     </AppShell>
   );
 }

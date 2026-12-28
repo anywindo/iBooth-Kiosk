@@ -8,6 +8,7 @@ import { useAuthStore } from '../store/authStore';
 import { useKioskStore } from '../store/kioskStore';
 import { useStore, normalizeTemplate, getFirstKioskGate, getNextKioskGate } from '../core/useStore';
 import { DEFAULT_EXPORT_SETTINGS, DEFAULT_KIOSK_SETTINGS } from '../core/constants.js';
+import { applyBleedToCanvas, resolveActiveExportSettings } from '../core/exportCompose.js';
 import { User, Settings, Image as ImageIcon, Shield, Key, Search, X, ChevronLeft, ChevronRight, Filter, Edit2, Trash2, Plus, Layout, Camera, BarChart2, Printer, Lock, SlidersHorizontal, Home as HomeIcon, RefreshCw, Maximize2, Minimize2, Eye, Upload, Clock, FileText, QrCode, Palette, RotateCcw, Download } from 'lucide-react';
 import { isElectron } from '../core/platform.js';
 import { getSettingsPinLength, hasSettingsPin, isValidPinFormat, PIN_LENGTH, recordSettingsPinLength, saveSettingsPin, verifySettingsPin } from '../core/settingsPin.js';
@@ -406,21 +407,24 @@ export default function ProfileScreen({ navigate }) {
     const showToast = useStore.getState().showToast;
     showToast(t('toasts.sendingToPrinter'), 'info');
     try {
+      const exportSettings = resolveActiveExportSettings(useStore.getState().exportSettings);
+      const scale = (Number(exportSettings.ppi) || 300) / 300;
       const canvas = document.createElement('canvas');
-      canvas.width = 1200;
-      canvas.height = 1800;
+      canvas.width = Math.round(1200 * scale);
+      canvas.height = Math.round(1800 * scale);
       const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, 1200, 1800);
 
       // Border frame for alignment check
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 16;
-      ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+      ctx.strokeRect(24, 24, 1200 - 48, 1800 - 48);
 
       // Color bars
       const colors = ['#6000ff', '#2563eb', '#059669', '#d97706', '#dc2626', '#0f172a'];
-      const barW = (canvas.width - 160) / colors.length;
+      const barW = (1200 - 160) / colors.length;
       colors.forEach((c, idx) => {
         ctx.fillStyle = c;
         ctx.fillRect(80 + idx * barW, 180, barW - 8, 220);
@@ -429,21 +433,29 @@ export default function ProfileScreen({ navigate }) {
       ctx.fillStyle = '#0f172a';
       ctx.textAlign = 'center';
       ctx.font = 'bold 76px sans-serif';
-      ctx.fillText('iBooth Test Print', canvas.width / 2, 620);
+      ctx.fillText('iBooth Test Print', 600, 620);
 
       ctx.fillStyle = '#475569';
       ctx.font = '40px sans-serif';
-      ctx.fillText(`Printer: ${printerSettings?.deviceName || 'System Default'}`, canvas.width / 2, 720);
-      ctx.fillText(new Date().toLocaleString(), canvas.width / 2, 790);
+      ctx.fillText(`Printer: ${printerSettings?.deviceName || 'System Default'}`, 600, 720);
+      ctx.fillText(new Date().toLocaleString(), 600, 790);
 
       ctx.font = '32px sans-serif';
-      ctx.fillText('If borders and colors look crisp, printing is ready.', canvas.width / 2, 920);
+      ctx.fillText('If borders and colors look crisp, printing is ready.', 600, 920);
+
+      const composed = applyBleedToCanvas(canvas, {
+        includeBleed: exportSettings.includeBleed,
+        bleedMm: exportSettings.bleed,
+        ppi: exportSettings.ppi,
+        bleedColor: exportSettings.bleedColor,
+      });
 
       await window.electronAPI.print.printImage({
-        imagePath: canvas.toDataURL('image/png'),
+        imagePath: composed.canvas.toDataURL('image/png'),
         silent: Boolean(printerSettings?.enabled && printerSettings?.deviceName),
         deviceName: printerSettings?.enabled ? (printerSettings?.deviceName || '') : '',
         copies: 1,
+        colorMode: exportSettings.colorMode,
         printerOptions:
           printerSettings?.enabled && printerSettings?.deviceName
             ? (printerSettings?.optionsByPrinter?.[printerSettings.deviceName] || {})

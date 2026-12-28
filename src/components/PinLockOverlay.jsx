@@ -10,6 +10,9 @@ export function PinLockOverlay({
   onVerify,
   onSetup,
   onCancel,
+  title: titleOverride,
+  subtitle: subtitleOverride,
+  submitLabel,
 }) {
   const { t } = useTranslation();
   const [pin, setPin] = useState('');
@@ -150,18 +153,20 @@ export function PinLockOverlay({
   }, [pin, effectiveMaxLength, mode, setupStep, isBusy, handleSubmit]);
 
   const title =
-    mode === 'setup'
+    titleOverride ||
+    (mode === 'setup'
       ? setupStep === 1
         ? t('pinLock.createTitle')
         : t('pinLock.confirmTitle')
-      : t('pinLock.enterTitle');
+      : t('pinLock.enterTitle'));
 
   const subtitle =
-    mode === 'setup'
+    subtitleOverride ||
+    (mode === 'setup'
       ? setupStep === 1
         ? t('pinLock.createSubtitle')
         : t('pinLock.confirmSubtitle')
-      : t('pinLock.enterSubtitle');
+      : t('pinLock.enterSubtitle'));
 
   const dotCount = PIN_LENGTH;
 
@@ -288,7 +293,7 @@ export function PinLockOverlay({
                 ? setupStep === 1
                   ? t('pinLock.continue')
                   : t('pinLock.saveAndUnlock')
-                : t('pinLock.unlockSettings')}
+                : submitLabel || t('pinLock.unlockSettings')}
           </span>
         </button>
       </div>
