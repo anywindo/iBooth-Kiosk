@@ -192,7 +192,7 @@ export function AppShell({ title, subtitle, actions, rightActions, menu, statusB
             </button>
           )}
           {/* <a
-            href={`https://github.com/anywindo/iBooth/releases/tag/v${packageJson.version}`}
+            href={`https://github.com/anywindo/iBooth-Kiosk/releases/tag/v${packageJson.version}`}
             target="_blank"
             rel="noopener noreferrer"
             title="View release on GitHub"
@@ -385,11 +385,11 @@ export function AppShell({ title, subtitle, actions, rightActions, menu, statusB
           {!isKioskActive && (
             <a
               className="topbar-github-link"
-              href="https://github.com/anywindo/iBooth"
+              href="https://github.com/anywindo/iBooth-Kiosk"
               target="_blank"
               rel="noopener noreferrer"
-              title="View iBooth on GitHub"
-              aria-label="View iBooth on GitHub"
+              title="View iBooth Kiosk on GitHub"
+              aria-label="View iBooth Kiosk on GitHub"
               style={{ WebkitAppRegion: 'no-drag', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '10px', color: 'inherit' }}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

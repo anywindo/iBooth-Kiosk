@@ -6,7 +6,6 @@ import { getLocalMediaUrl } from '../core/platform';
 import { useStore } from '../core/useStore.js';
 import { Button } from './Button.jsx';
 import i18n from '../i18n.js';
-import { useIsMobilePortrait } from '../hooks/useIsMobilePortrait.js';
 
 export const formatTemplateDate = (dateString) => {
   if (!dateString) return 'Unknown';
@@ -18,7 +17,6 @@ export const formatTemplateDate = (dateString) => {
 };
 
 export const InteractivePreview = ({ template, style }) => {
-  const isMobilePortrait = useIsMobilePortrait();
   const [rotation, setRotation] = useState({ x: 0, y: 0 });
   const [scale, setScale] = useState(1);
   const isDragging = useRef(false);
@@ -76,8 +74,7 @@ export const InteractivePreview = ({ template, style }) => {
         cursor: isDragging.current ? 'grabbing' : 'grab',
         position: 'relative',
         overflow: 'hidden',
-        minHeight: isMobilePortrait ? 0 : '400px',
-        padding: isMobilePortrait ? '12px 12px 54px' : undefined,
+        minHeight: '400px',
         touchAction: 'none',
         ...style
       }}
@@ -93,9 +90,9 @@ export const InteractivePreview = ({ template, style }) => {
         style={{
           transformStyle: "preserve-3d",
           position: "relative",
-          width: isMobilePortrait ? `min(88%, calc((38dvh - 68px) * ${aspectRatio}))` : '100%',
-          maxHeight: isMobilePortrait ? '100%' : '75vh',
-          maxWidth: isMobilePortrait ? '88%' : `min(85%, calc(75vh * ${aspectRatio}))`,
+          width: '100%',
+          maxHeight: '75vh',
+          maxWidth: `min(85%, calc(75vh * ${aspectRatio}))`,
           aspectRatio: aspectRatio,
         }}
       >
@@ -175,7 +172,7 @@ export const InteractivePreview = ({ template, style }) => {
       <div 
         onPointerDown={(e) => e.stopPropagation()} 
         onWheel={(e) => e.stopPropagation()} 
-        style={{ position: 'absolute', bottom: isMobilePortrait ? '8px' : '16px', display: 'flex', gap: '8px', background: 'var(--panel)', padding: '6px', borderRadius: '12px', border: '1px solid var(--line)', zIndex: 10 }}
+        style={{ position: 'absolute', bottom: '16px', display: 'flex', gap: '8px', background: 'var(--panel)', padding: '6px', borderRadius: '12px', border: '1px solid var(--line)', zIndex: 10 }}
       >
         <button onClick={handleZoomIn} style={{ background: 'transparent', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: '6px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Zoom In">
           <ZoomIn size={18} />
@@ -194,7 +191,6 @@ export const InteractivePreview = ({ template, style }) => {
 
 export const TemplateDrawer = ({ template, user, isAuthenticated, hideSocial = false, onClose, onStart, onEdit, onUpload, onTemplateUpdate }) => {
   const { t } = useTranslation();
-  const isMobilePortrait = useIsMobilePortrait();
   const [hoveredStar, setHoveredStar] = useState(0);
   const [localStats, setLocalStats] = useState(null);
   const userRatings = useStore(state => state.userRatings);
@@ -285,9 +281,9 @@ export const TemplateDrawer = ({ template, user, isAuthenticated, hideSocial = f
           />
           <motion.div
             className="template-drawer-panel"
-            initial={isMobilePortrait ? { y: '100%' } : { x: '100%' }}
-            animate={isMobilePortrait ? { y: 0 } : { x: 0 }}
-            exit={isMobilePortrait ? { y: '100%' } : { x: '100%' }}
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
           >
             {/* Left Column: 3D Viewer */}
@@ -423,7 +419,7 @@ export const TemplateDrawer = ({ template, user, isAuthenticated, hideSocial = f
                 )}
                 <div style={{ display: 'flex', gap: '12px' }}>
                   <Button variant="primary" style={{ flex: 2 }} onClick={onStart}>{t('drawer.startSession')}</Button>
-                  {(onEdit && !isMobilePortrait && isAuthenticated && (user?.role === 'super_admin' || user?.id === template.owner_id || template.owner_id === 'local')) && (
+                  {(onEdit && isAuthenticated && (user?.role === 'super_admin' || user?.id === template.owner_id || template.owner_id === 'local')) && (
                     <Button style={{ flex: 1 }} onClick={onEdit}>Edit</Button>
                   )}
                   {onUpload && (

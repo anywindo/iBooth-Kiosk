@@ -2,11 +2,11 @@
 
 ## Supported Versions
 
-Currently, as iBooth is in its initial beta phases, only the latest active release branch is officially supported for security updates. 
+Currently, only the latest 1.x release of iBooth Kiosk is officially supported for security updates.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| v0.0.x  | :white_check_mark: |
+| 1.x     | :white_check_mark: |
 | Older   | :x:                |
 
 ## Reporting a Vulnerability

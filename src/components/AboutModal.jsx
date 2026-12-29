@@ -73,8 +73,8 @@ export function AboutModal({ onClose }) {
             </h2>
             
             <p style={{ margin: '0 0 16px 0', fontSize: '15px', lineHeight: 1.6, opacity: 0.8 }}>
-              iBooth is a completely free photobooth app built for creating,
-              capturing, and printing photo strip experiences.
+              iBooth Kiosk is a self-service photobooth app for capturing,
+              printing, and sharing photo strips at events.
             </p>
             
             <p style={{ margin: '0 0 24px 0', fontSize: '14px', lineHeight: 1.6, opacity: 0.6 }}>

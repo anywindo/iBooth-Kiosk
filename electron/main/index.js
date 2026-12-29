@@ -134,8 +134,8 @@ function applyKioskMode(win, enabled) {
   return isKioskMode;
 }
 
-const GITHUB_RELEASES_API = 'https://api.github.com/repos/anywindo/iBooth/releases/latest';
-const GITHUB_RELEASES_URL = 'https://github.com/anywindo/iBooth/releases';
+const GITHUB_RELEASES_API = 'https://api.github.com/repos/anywindo/iBooth-Kiosk/releases/latest';
+const GITHUB_RELEASES_URL = 'https://github.com/anywindo/iBooth-Kiosk/releases';
 const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 const updateState = {

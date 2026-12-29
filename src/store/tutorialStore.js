@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { isElectron } from '../core/platform.js';
 
 const STORAGE_KEY = 'ibooth-tutorial-v1';
 
@@ -71,13 +70,7 @@ export function getTutorialStageForPath(pathname) {
 }
 
 export function canAutoStartTutorial() {
-  if (typeof window === 'undefined') return false;
-  if (isElectron()) return true;
-  try {
-    return Boolean(window.localStorage.getItem('ibooth-cookie-consent'));
-  } catch {
-    return true;
-  }
+  return typeof window !== 'undefined';
 }
 
 const initialPersisted = loadPersistedState();

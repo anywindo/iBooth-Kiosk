@@ -2,14 +2,12 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { AppShell } from '../components/AppShell';
-import { useAuthStore } from '../store/authStore';
+import { useStore, getFirstKioskGate, getNextKioskGate } from '../core/useStore';
 import { useKioskStore } from '../store/kioskStore';
-import { useStore, normalizeTemplate, getFirstKioskGate, getNextKioskGate } from '../core/useStore';
 import { DEFAULT_EXPORT_SETTINGS, DEFAULT_KIOSK_SETTINGS } from '../core/constants.js';
 import { applyBleedToCanvas, resolveActiveExportSettings } from '../core/exportCompose.js';
-import { User, Settings, Image as ImageIcon, Shield, Key, Search, X, ChevronLeft, ChevronRight, Filter, Edit2, Trash2, Plus, Layout, Camera, BarChart2, Printer, Lock, SlidersHorizontal, Home as HomeIcon, RefreshCw, Maximize2, Minimize2, Eye, Upload, Clock, FileText, QrCode, Palette, RotateCcw, Download } from 'lucide-react';
+import { Printer, Lock, Home as HomeIcon, RefreshCw, Maximize2, Minimize2, Eye, Upload, Clock, FileText, QrCode, Palette, RotateCcw, Download, Camera } from 'lucide-react';
 import { isElectron } from '../core/platform.js';
 import { getSettingsPinLength, hasSettingsPin, isValidPinFormat, PIN_LENGTH, recordSettingsPinLength, saveSettingsPin, verifySettingsPin } from '../core/settingsPin.js';
 import { PinLockOverlay } from '../components/PinLockOverlay.jsx';
@@ -17,26 +15,15 @@ import { KioskWelcomeScreen } from '../components/KioskWelcomeScreen.jsx';
 import { KioskTermsScreen } from '../components/KioskTermsScreen.jsx';
 import { KioskPaymentScreen } from '../components/KioskPaymentScreen.jsx';
 import { AboutModal } from '../components/AboutModal.jsx';
-import { TemplateThumbnail, getInitials, getRandomColor } from '../components/CatalogCard.jsx';
-import { TemplateDrawer } from '../components/TemplateDrawer';
 import { Button } from '../components/Button';
-import Dialog from '../components/Dialog';
-import { TemplateCreationWizard } from '../components/TemplateCreationWizard.jsx';
-import DashboardKPIs from '../components/dashboard/DashboardKPIs.jsx';
-import DashboardChart from '../components/dashboard/DashboardChart.jsx';
-import DashboardTemplates from '../components/dashboard/DashboardTemplates.jsx';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Label } from '../components/ui/Label';
 import { Select } from '../components/ui/Select';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/Table';
 import { Sidebar, SidebarHeader, SidebarGroup, SidebarItem } from '../components/ui/Sidebar';
-import { CollapsibleSection } from '../components/ui/CollapsibleSection';
 import { HigSettingsPane, HigSettingsHeader, HigSettingsSection, HigSettingsRow, HigSwitch } from '../components/ui/HigSettings.jsx';
 import { KioskTenantSettings } from '../components/settings/KioskTenantSettings.jsx';
 import packageJson from '../../package.json';
 import changelogText from '../../CHANGELOG.md?raw';
-import { useIsMobilePortrait } from '../hooks/useIsMobilePortrait.js';
 
 
 function parseChangelog(markdown) {
@@ -68,78 +55,19 @@ function parseChangelog(markdown) {
     });
 }
 
-function ProfileTabHeader({ title, subtitle, backgroundImage = 'url(/mainsite_bg.jpg)', actions }) {
-  return (
-    <div className="profile-tab-header" style={{
-      marginBottom: '48px',
-      borderBottom: '1px solid var(--border)',
-      height: '220px',
-      backgroundImage,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'flex-end',
-      padding: '32px',
-      position: 'relative',
-      overflow: 'hidden',
-      marginTop: '-32px',
-      marginLeft: '-32px',
-      marginRight: '-32px'
-    }}>
-      <div style={{ position: 'relative', zIndex: 1, width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <div>
-          <h1 style={{ fontSize: '32px', fontWeight: '800', margin: '0 0 6px', color: 'white', textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
-            {title}
-          </h1>
-          <p style={{ margin: 0, fontSize: '16px', color: 'rgba(255,255,255,0.85)', fontWeight: '500', textShadow: '0 1px 4px rgba(0,0,0,0.5)' }}>
-            {subtitle}
-          </p>
-        </div>
-        {actions && (
-          <div style={{ marginBottom: '6px' }}>
-            {actions}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export default function ProfileScreen({ navigate }) {
   const { t } = useTranslation();
-  const isMobilePortrait = useIsMobilePortrait();
   const location = useLocation();
-  const user = useAuthStore(state => state.user);
-  const updateProfile = useAuthStore(state => state.updateProfile);
-  const updatePassword = useAuthStore(state => state.updatePassword);
-  const [helpMenuOpen, setHelpMenuOpen] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
   const menu = (
     <div style={{ display: 'flex', gap: '8px' }}>
       <button className="menu-dropdown-button" onClick={() => navigate('/')} title={t('booth.returnHome')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><HomeIcon size={16} /><span>{t('common.home')}</span></button>
-      {/* <div className="menu-dropdown" onMouseLeave={() => setHelpMenuOpen(false)}>
-        <button className="menu-dropdown-button" onPointerDown={() => setHelpMenuOpen(!helpMenuOpen)}>Help</button>
-        {helpMenuOpen && (
-          <div className="menu-dropdown-content" onClick={() => setHelpMenuOpen(false)}>
-            <button className="menu-dropdown-item" onClick={() => setShowAboutModal(true)}>
-              About iBooth
-            </button>
-          </div>
-        )}
-      </div> */}
     </div>
   );
 
-  const isLocalUser = user?.id === 'local';
-  const isElectronLocal = isElectron();
   const urlParams = new URLSearchParams(location.search);
   const requestedSubTab = urlParams.get('sub');
   const validSubTabs = ['hardware', 'kiosk', 'payment', 'branding', 'security', 'updates'];
-  const defaultTab = isElectronLocal
-    ? 'printer'
-    : (urlParams.get('tab') || 'profile');
-  const [activeTab, setActiveTab] = useState(defaultTab);
   const [settingsSubTab, setSettingsSubTab] = useState(
     requestedSubTab && validSubTabs.includes(requestedSubTab)
       ? requestedSubTab
@@ -166,28 +94,19 @@ export default function ProfileScreen({ navigate }) {
     if (sub && validSubTabs.includes(sub)) {
       setSettingsSubTab(sub);
     }
-    if (isElectronLocal) {
-      setActiveTab('printer');
-      return;
-    }
-    const tab = params.get('tab');
-    if (tab) {
-      setActiveTab(tab);
-    }
-  }, [location.search, isElectronLocal]);
+  }, [location.search]);
 
   // Settings PIN lock state (Electron only)
-  const [hasPinConfigured, setHasPinConfigured] = useState(() => (isElectron() ? hasSettingsPin() : false));
+  const [hasPinConfigured, setHasPinConfigured] = useState(() => hasSettingsPin());
   const remoteUnlockUntil = useKioskStore((s) => s.remoteUnlockUntil);
   const [isSettingsUnlocked, setIsSettingsUnlocked] = useState(
-    () => !isElectron() || useKioskStore.getState().remoteUnlockUntil > Date.now()
+    () => useKioskStore.getState().remoteUnlockUntil > Date.now()
   );
 
   // True while the current unlock came only from a remote command, so it must expire with it
-  const unlockedRemotelyRef = useRef(isElectron() && useKioskStore.getState().remoteUnlockUntil > Date.now());
+  const unlockedRemotelyRef = useRef(useKioskStore.getState().remoteUnlockUntil > Date.now());
 
   useEffect(() => {
-    if (!isElectron()) return undefined;
     const remainingMs = remoteUnlockUntil - Date.now();
     if (remainingMs <= 0) {
       if (unlockedRemotelyRef.current) {
@@ -278,28 +197,13 @@ export default function ProfileScreen({ navigate }) {
     setChangePinStatus(null);
   };
 
-  // Profile state
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [profileStatus, setProfileStatus] = useState(null);
-  const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
-
-  // Password state
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordStatus, setPasswordStatus] = useState(null);
-  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-
-  // Printer & export settings (Electron only)
+  // Printer & export settings
   const printerSettings = useStore((s) => s.printerSettings);
   const setPrinterSettings = useStore((s) => s.setPrinterSettings);
   const cameraSettings = useStore((s) => s.cameraSettings);
   const setCameraSettings = useStore((s) => s.setCameraSettings);
   const kioskSettings = useStore((s) => s.kioskSettings);
   const setKioskSettings = useStore((s) => s.setKioskSettings);
-  const isKioskActive = useStore((s) => s.isKioskActive);
-  const isEditingDisabled = Boolean(isKioskActive && kioskSettings?.disableEditing);
   const exportSettings = useStore((s) => s.exportSettings);
   const setExportSettings = useStore((s) => s.setExportSettings);
   const [availablePrinters, setAvailablePrinters] = useState([]);
@@ -396,10 +300,10 @@ export default function ProfileScreen({ navigate }) {
   }, []);
 
   useEffect(() => {
-    if (activeTab !== 'printer' || settingsSubTab !== 'hardware') {
+    if (settingsSubTab !== 'hardware') {
       stopCameraTest();
     }
-  }, [activeTab, settingsSubTab]);
+  }, [settingsSubTab]);
 
   const handleTestPrint = async () => {
     if (!isElectron() || !window.electronAPI?.print?.printImage || isTestingPrint) return;
@@ -593,613 +497,13 @@ export default function ProfileScreen({ navigate }) {
     });
   };
 
-  // User Strips state
-  const [userStrips, setUserStrips] = useState([]);
-  const [creatorAnalytics, setCreatorAnalytics] = useState(null);
-  const [isLoadingStrips, setIsLoadingStrips] = useState(true);
-
-  // Dashboard table sorting state
-  const [dashboardSortField, setDashboardSortField] = useState('usage_count'); // 'usage_count' or 'likes_count'  
-
-  // Table filters & pagination state
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterFormat, setFilterFormat] = useState('all');
-  const [filterSlots, setFilterSlots] = useState('all');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
-  const [selectedStrip, setSelectedStrip] = useState(null);
-  const [deleteStatus, setDeleteStatus] = useState(null);
-  const [stripToDelete, setStripToDelete] = useState(null);
-  const [isWizardOpen, setIsWizardOpen] = useState(false);
-  const resetTemplate = useStore((store) => store.resetTemplate);
-  const fetchCreatorAnalytics = useStore((store) => store.fetchCreatorAnalytics);
-
-  const handleOpenAdvanced = (initialTemplate) => {
-    if (initialTemplate) {
-      setTemplate(initialTemplate);
-    } else {
-      resetTemplate();
-    }
-    navigate('/editor', { state: { returnTo: '/profile', isExplicitEdit: true } });
-  };
-
-  const fetchTemplatesMethod = useStore((store) => store.fetchTemplates);
-  const deleteTemplateMethod = useStore((store) => store.deleteTemplate);
-  const setTemplate = useStore((store) => store.setTemplate);
-  const setSelectedSlotId = useStore((store) => store.setSelectedSlotId);
-  const showToast = useStore((store) => store.showToast);
-
-  const loadTemplateToEditor = (template) => {
-    if (!template) return;
-    const normalized = normalizeTemplate(template);
-    setTemplate(normalized);
-    setSelectedSlotId(normalized.slots?.[0]?.id || null);
-    navigate('/editor', { state: { returnTo: '/profile?tab=strips', isExplicitEdit: true } });
-  };
-
-  const startBoothSession = (template) => {
-    if (!template) return;
-    const normalized = normalizeTemplate(template);
-    setTemplate(normalized);
-    setSelectedSlotId(normalized.slots?.[0]?.id || null);
-    navigate(`/booth/${normalized.id}`, { state: { returnTo: '/profile?tab=strips' } });
-  };
-
-  const handleDeleteTemplate = (templateId, event) => {
-    event.stopPropagation();
-    setStripToDelete(templateId);
-  };
-
-  const confirmDeleteStrip = async () => {
-    if (!stripToDelete) return;
-    const res = await deleteTemplateMethod(stripToDelete, user?.id);
-    if (res.success) {
-      setDeleteStatus('Strip deleted successfully.');
-      setTimeout(() => setDeleteStatus(null), 3000);
-      // re-fetch strips
-      const response = await fetchTemplatesMethod(user?.id);
-      if (response.success) setUserStrips(response.data);
-      if (selectedStrip && selectedStrip.id === stripToDelete) {
-        setSelectedStrip(null);
-      }
-    } else {
-      showToast(res.error || 'Failed to delete template', 'error');
-    }
-    setStripToDelete(null);
-  };
-
-  useEffect(() => {
-    if (user) {
-      setName(user.name || '');
-      setEmail(user.email || '');
-
-      // Fetch user's strips and analytics
-      const fetchStrips = async () => {
-        setIsLoadingStrips(true);
-        try {
-          // Keep old fetch for the 'strips' tab, but also fetch new analytics
-          const response = await fetchTemplatesMethod(user.id);
-          if (response.success) {
-            setUserStrips(response.data);
-          }
-          const analytics = await fetchCreatorAnalytics(user.id);
-          if (analytics) {
-            setCreatorAnalytics(analytics);
-          }
-        } catch (error) {
-          console.error("Failed to fetch strips", error);
-        } finally {
-          setIsLoadingStrips(false);
-        }
-      };
-
-      fetchStrips();
-    }
-  }, [user, fetchTemplatesMethod, fetchCreatorAnalytics]);
-
-  const handleProfileSubmit = async (e) => {
-    e.preventDefault();
-    setIsUpdatingProfile(true);
-    setProfileStatus(null);
-
-    const result = await updateProfile({ name, email });
-
-    setIsUpdatingProfile(false);
-    if (result.success) {
-      setProfileStatus({ type: 'success', message: 'Profile updated successfully.' });
-      setTimeout(() => setProfileStatus(null), 3000);
-    } else {
-      setProfileStatus({ type: 'error', message: result.error });
-    }
-  };
-
-  const handlePasswordSubmit = async (e) => {
-    e.preventDefault();
-
-    if (newPassword !== confirmPassword) {
-      setPasswordStatus({ type: 'error', message: 'New passwords do not match.' });
-      return;
-    }
-
-    setIsUpdatingPassword(true);
-    setPasswordStatus(null);
-
-    const result = await updatePassword({
-      current_password: currentPassword,
-      password: newPassword,
-      password_confirmation: confirmPassword
-    });
-
-    setIsUpdatingPassword(false);
-    if (result.success) {
-      setPasswordStatus({ type: 'success', message: 'Password updated successfully.' });
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setTimeout(() => setPasswordStatus(null), 3000);
-    } else {
-      setPasswordStatus({ type: 'error', message: result.error });
-    }
-  };
-
-  const totalStrips = creatorAnalytics?.totalTemplates || 0;
-  const totalUses = creatorAnalytics?.totalUses || 0;
-  const totalLikes = creatorAnalytics?.totalLikes || 0;
-  const dashboardTimeline = creatorAnalytics?.timeline || [];
-
-  const dashboardTemplates = useMemo(() => {
-    const templates = creatorAnalytics?.templates || [];
-    return templates.map((strip) => {
-      const norm = normalizeTemplate(strip);
-      let format = 'Grid';
-      if (norm?.type) {
-        format = norm.type.charAt(0).toUpperCase() + norm.type.slice(1);
-      } else if (norm?.width && norm?.height) {
-        const ratio = norm.width / norm.height;
-        if (ratio < 0.5) format = 'Strip';
-        else if (ratio > 1.2) format = 'Landscape';
-        else format = 'Grid';
-      }
-      return {
-        ...strip,
-        processedFormat: format,
-        processedSlotsCount: norm?.slots?.length || 0,
-      };
-    });
-  }, [creatorAnalytics?.templates]);
-
-
-
   const renderContent = () => {
 
-    if (activeTab === 'profile') {
-      return (
-        <motion.div
-          key="profile"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          style={{ width: '100%', display: 'flex', flexDirection: 'column' }}
-        >
-          {/* Hero Section */}
-          <ProfileTabHeader 
-            title={t('profile.creatorDashboard')}
-            subtitle={t('profile.creatorSubtitle', { name: user?.name || t('profile.yourAccount') })} 
-          />
-
-          <div style={{ width: '100%' }}>
-
-            {/* Dashboard Bento Section */}
-            <div className="profile-dashboard-bento" style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 2fr',
-              gap: '24px',
-              marginBottom: '32px'
-            }}>
-              {/* Left Column: KPIs */}
-              <DashboardKPIs 
-                totalStrips={totalStrips}
-                totalLikes={totalLikes}
-                totalUses={totalUses}
-              />
-
-              {/* Right Column: Chart */}
-              <DashboardChart timeline={dashboardTimeline} />
-            </div>
-
-            <DashboardTemplates 
-              templates={dashboardTemplates} 
-              sortField={dashboardSortField}
-              onSortChange={setDashboardSortField}
-              onSelectTemplate={setSelectedStrip}
-            />
-          </div>
-        </motion.div>
-      );
+    if (!isSettingsUnlocked) {
+      return null;
     }
 
-    if (activeTab === 'strips') {
-
-      const processedStrips = userStrips.map((strip) => {
-        const norm = normalizeTemplate(strip);
-        let format = 'Grid';
-        if (norm?.type) {
-          format = norm.type.charAt(0).toUpperCase() + norm.type.slice(1);
-        } else if (norm?.width && norm?.height) {
-          const ratio = norm.width / norm.height;
-          if (ratio < 0.5) format = 'Strip';
-          else if (ratio > 1.2) format = 'Landscape';
-          else format = 'Grid';
-        }
-        const slotsCount = norm?.slots?.length || 0;
-        return { ...strip, processedFormat: format, processedSlotsCount: slotsCount };
-      });
-
-      const filteredStrips = processedStrips.filter(strip => {
-        const matchesSearch = strip.name.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesFormat = filterFormat === 'all' || strip.processedFormat.toLowerCase() === filterFormat.toLowerCase();
-
-        let matchesSlots = true;
-        if (filterSlots !== 'all') {
-          const count = strip.processedSlotsCount;
-          if (filterSlots === '1-2') matchesSlots = count >= 1 && count <= 2;
-          else if (filterSlots === '3') matchesSlots = count === 3;
-          else if (filterSlots === '4') matchesSlots = count === 4;
-          else if (filterSlots === '5+') matchesSlots = count >= 5;
-        }
-        return matchesSearch && matchesFormat && matchesSlots;
-      });
-
-      const totalPages = Math.max(1, Math.ceil(filteredStrips.length / itemsPerPage));
-      // Ensure currentPage is within valid range after filtering
-      const validCurrentPage = Math.min(currentPage, totalPages);
-      if (validCurrentPage !== currentPage && validCurrentPage > 0) {
-        setCurrentPage(validCurrentPage);
-      }
-
-      const paginatedStrips = filteredStrips.slice((validCurrentPage - 1) * itemsPerPage, validCurrentPage * itemsPerPage);
-
-      return (
-        <motion.div
-          key="strips"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          style={{ width: '100%', display: 'flex', flexDirection: 'column' }}
-        >
-          <ProfileTabHeader 
-            title={t('profile.myStrips')}
-            subtitle={t('profile.stripsCreated', { count: userStrips.length })}
-            actions={
-              !isEditingDisabled && !isMobilePortrait ? (
-                <Button variant="primary" onClick={() => setIsWizardOpen(true)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Plus size={16} /> Create New Strip
-                </Button>
-              ) : null
-            }
-          />
-          {/* Your Strips Area */}
-          <div>
-
-            {deleteStatus && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 20 }}
-                style={{ position: 'fixed', bottom: '24px', right: '24px', background: '#10b981', color: '#fff', padding: '12px 24px', borderRadius: '8px', zIndex: 9999, boxShadow: '0 4px 12px rgba(0,0,0,0.15)', fontWeight: 600 }}
-              >
-                {deleteStatus}
-              </motion.div>
-            )}
-
-            {isLoadingStrips ? (
-              <div className="profile-empty-card" style={{ padding: '32px' }}>Loading your strips...</div>
-            ) : userStrips.length > 0 ? (
-              <div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '16px', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', background: 'var(--code-bg)', borderRadius: '8px', padding: '6px 12px', flex: '1', minWidth: '200px', maxWidth: '300px', gap: '8px' }}>
-                    <Search size={14} style={{ color: 'var(--muted)', filter: 'drop-shadow(0 1px 0 rgba(255,255,255,0.8))' }} />
-                    <input
-                      type="text"
-                      placeholder={t('profile.searchStrips')}
-                      value={searchQuery}
-                      onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                      style={{ border: 'none', background: 'transparent', outline: 'none', color: 'var(--ink)', fontSize: '13px', width: '100%', textShadow: '0 1px 0 rgba(255,255,255,0.8)' }}
-                    />
-                    {searchQuery && <X size={14} style={{ cursor: 'pointer', color: 'var(--muted)' }} onClick={() => { setSearchQuery(''); setCurrentPage(1); }} />}
-                  </div>
-
-                    <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Filter size={14} style={{ color: 'var(--muted)' }} />
-                      <Select
-                        value={filterFormat}
-                        onChange={(e) => { setFilterFormat(e.target.value); setCurrentPage(1); }}
-                      >
-                        <option value="all">All Formats</option>
-                        <option value="strip">Strip</option>
-                        <option value="landscape">Landscape</option>
-                        <option value="grid">Grid</option>
-                      </Select>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Select
-                        value={filterSlots}
-                        onChange={(e) => { setFilterSlots(e.target.value); setCurrentPage(1); }}
-                      >
-                        <option value="all">All Slots</option>
-                        <option value="1-2">1-2 Slots</option>
-                        <option value="3">3 Slots</option>
-                        <option value="4">4 Slots</option>
-                        <option value="5+">5+ Slots</option>
-                      </Select>
-                    </div>
-                  </div>
-                </div>
-
-                {filteredStrips.length === 0 ? (
-                  <div className="profile-empty-card" style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)', background: 'var(--panel)', borderRadius: '8px', border: '1px solid var(--line)' }}>
-                    No strips match your search or filters.
-                  </div>
-                ) : (
-                  <>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead style={{ width: '80px' }}>Preview</TableHead>
-                          <TableHead>Name</TableHead>
-                          <TableHead>Format</TableHead>
-                          <TableHead>Slots</TableHead>
-                          <TableHead>Created</TableHead>
-                          <TableHead style={{ textAlign: 'right' }}>Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {paginatedStrips.map((strip) => {
-                          return (
-                            <TableRow
-                              key={strip.id}
-                              onClick={() => setSelectedStrip(strip)}
-                              interactive={true}
-                            >
-                              <TableCell>
-                                <div style={{ width: '60px', height: '80px', background: 'var(--bg)', borderRadius: '4px', overflow: 'hidden', border: '1px solid var(--line)' }}>
-                                  <TemplateThumbnail template={strip} />
-                                </div>
-                              </TableCell>
-                              <TableCell style={{ fontWeight: '600', color: 'var(--ink)' }}>{strip.name}</TableCell>
-                              <TableCell>
-                                {strip.processedFormat && (
-                                  <span className="catalog-badge" style={{ fontSize: '10px', padding: '2px 6px', background: 'var(--accent-bg)', color: 'var(--accent)', borderRadius: '4px', fontWeight: 700 }}>
-                                    {strip.processedFormat}
-                                  </span>
-                                )}
-                              </TableCell>
-                              <TableCell style={{ color: 'var(--muted)', fontSize: '14px' }}>
-                                {strip.processedSlotsCount}
-                              </TableCell>
-                              <TableCell style={{ color: 'var(--muted)', fontSize: '14px' }}>
-                                {new Date(strip.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
-                              </TableCell>
-                              <TableCell style={{ textAlign: 'right' }}>
-                                {!isEditingDisabled && (
-                                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                                    <Button
-                                      variant="ghost"
-                                      onClick={(e) => { e.stopPropagation(); loadTemplateToEditor(strip); }}
-                                      style={{ padding: '6px' }}
-                                      title={t('profile.editStrip')}
-                                    >
-                                      <Edit2 size={16} />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      onClick={(e) => handleDeleteTemplate(strip.id, e)}
-                                      style={{ padding: '6px', color: '#ef4444' }}
-                                      title={t('profile.deleteStrip')}
-                                    >
-                                      <Trash2 size={16} />
-                                    </Button>
-                                  </div>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '16px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Rows per page:</span>
-                        <Select
-                          value={itemsPerPage}
-                          onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                        >
-                          <option value={5}>5</option>
-                          <option value={10}>10</option>
-                          <option value={25}>25</option>
-                          <option value={50}>50</option>
-                        </Select>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                          Showing {(validCurrentPage - 1) * itemsPerPage + 1} to {Math.min(validCurrentPage * itemsPerPage, filteredStrips.length)} of {filteredStrips.length}
-                        </span>
-
-                        <div style={{ display: 'flex', gap: '4px' }}>
-                          <button
-                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                            disabled={validCurrentPage === 1}
-                            style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border)', background: validCurrentPage === 1 ? 'var(--bg)' : 'linear-gradient(180deg, var(--bg) 0%, var(--border) 100%)', boxShadow: validCurrentPage === 1 ? 'none' : '0 1px 2px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.4)', color: validCurrentPage === 1 ? 'var(--muted)' : 'var(--ink)', cursor: validCurrentPage === 1 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', opacity: validCurrentPage === 1 ? 0.5 : 1 }}
-                          >
-                            <ChevronLeft size={16} style={{ filter: validCurrentPage === 1 ? 'none' : 'drop-shadow(0 1px 0 rgba(255,255,255,0.8))' }} />
-                          </button>
-                          <button
-                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                            disabled={validCurrentPage === totalPages}
-                            style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border)', background: validCurrentPage === totalPages ? 'var(--bg)' : 'linear-gradient(180deg, var(--bg) 0%, var(--border) 100%)', boxShadow: validCurrentPage === totalPages ? 'none' : '0 1px 2px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.4)', color: validCurrentPage === totalPages ? 'var(--muted)' : 'var(--ink)', cursor: validCurrentPage === totalPages ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', opacity: validCurrentPage === totalPages ? 0.5 : 1 }}
-                          >
-                            <ChevronRight size={16} style={{ filter: validCurrentPage === totalPages ? 'none' : 'drop-shadow(0 1px 0 rgba(255,255,255,0.8))' }} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="profile-empty-state">
-                <div className="profile-empty-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
-                  <ImageIcon size={48} opacity={0.3} style={{ color: 'var(--muted)' }} />
-                  <div className="profile-empty-title">No strips yet</div>
-                  <div className="profile-empty-copy">
-                    Your saved photo strips will appear here. Start creating beautiful memories in the editor!
-                  </div>
-                  {!isEditingDisabled && (
-                    <Button variant="primary" style={{ marginTop: '24px' }} onClick={() => setIsWizardOpen(true)}>
-                      Go to Editor
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </motion.div>
-      );
-    }
-
-    if (activeTab === 'settings') {
-      return (
-        <motion.div
-          key="settings"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          style={{ width: '100%', display: 'flex', flexDirection: 'column' }}
-        >
-          <ProfileTabHeader 
-            title={t('profile.accountSettings')}
-            subtitle={t('profile.accountSubtitle')} 
-          />
-          <Card style={{ marginBottom: '32px' }}>
-            <CardHeader>
-              <CardTitle>
-                <User size={18} style={{ color: 'var(--accent)' }} /> Profile Information
-              </CardTitle>
-              <CardDescription>
-                Update your account's profile information and email address.
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent>
-              {profileStatus && (
-                <div className={`profile-status-message ${profileStatus.type}`}>
-                  {profileStatus.message}
-                </div>
-              )}
-
-              <form onSubmit={handleProfileSubmit} className="profile-settings-form">
-                <div className="profile-field">
-                  <Label>Name</Label>
-                  <Input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="profile-field">
-                  <Label>Email</Label>
-                  <Input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="profile-form-actions">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={isUpdatingProfile}
-                  >
-                    {isUpdatingProfile ? 'Saving...' : 'Save Changes'}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <Key size={20} style={{ color: 'var(--accent)' }} /> Update Password
-              </CardTitle>
-              <CardDescription>
-                Ensure your account is using a long, random password to stay secure.
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent>
-              {passwordStatus && (
-                <div className={`profile-status-message ${passwordStatus.type}`}>
-                  {passwordStatus.message}
-                </div>
-              )}
-
-              <form onSubmit={handlePasswordSubmit} className="profile-settings-form">
-                <div className="profile-field">
-                  <Label>Current Password</Label>
-                  <Input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="profile-field">
-                  <Label>New Password</Label>
-                  <Input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="profile-field">
-                  <Label>Confirm Password</Label>
-                  <Input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="profile-form-actions">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={isUpdatingPassword}
-                  >
-                    {isUpdatingPassword ? 'Updating...' : 'Update Password'}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-        </motion.div>
-      );
-    }
-
-    if (activeTab === 'printer' && isElectron()) {
-      if (!isSettingsUnlocked) {
-        return null;
-      }
-
-      return (
+    return (
         <motion.div
           key="printer"
           initial={{ opacity: 0, y: 10 }}
@@ -2337,96 +1641,39 @@ export default function ProfileScreen({ navigate }) {
           </HigSettingsPane>
           )}
         </motion.div>
-      );
-    }
+    );
   };
 
   return (
     <AppShell
-      title={isElectronLocal ? t('common.settings') : t('profile.myAccount')}
+      title={t('common.settings')}
       showBackButton={true}
       onBack={() => navigate('/')}
       menu={menu}
       statusBar={<button onClick={() => setShowAboutModal(true)} style={{ background: 'transparent', border: 'none', color: 'inherit', padding: 0, cursor: 'pointer', boxShadow: 'none', minHeight: 'auto', minWidth: 'auto', fontFamily: 'inherit', fontSize: 'inherit' }}>iBooth v{packageJson.version}</button>}
       statusBarRight={<div>Part of <a href="https://arwndoprtma.space" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>arwndoprtma.space</a></div>}
     >
-      <main className={`editor-layout profile-layout ${isElectron() ? 'hig-settings-split' : ''}`}>
-        <Sidebar className={isElectron() ? 'hig-settings-sidebar' : ''}>
+      <main className="editor-layout profile-layout hig-settings-split">
+        <Sidebar className="hig-settings-sidebar">
           <SidebarHeader
-            title={isElectronLocal ? t('common.settings') : t('profile.myAccount')}
-            description={isElectronLocal ? t('profile.settingsDescLocal') : t('profile.myAccountDesc')}
+            title={t('common.settings')}
+            description={t('profile.settingsDescLocal')}
           />
-          {!isElectronLocal ? (
-            <>
-              <SidebarGroup title={t('profile.groupAccount')}>
+          <SidebarGroup title={t('profile.groupSettings')}>
+            {settingsCategories.map((cat) => {
+              const Icon = cat.icon;
+              return (
                 <SidebarItem
-                  icon={<User size={isElectron() ? 20 : 16} />}
-                  title={t('profile.creatorDashboard')}
-                  description={t('profile.creatorDesc')}
-                  size={isElectron() ? 'lg' : 'default'}
-                  active={activeTab === 'profile'}
-                  onClick={() => setActiveTab('profile')}
+                  key={cat.id}
+                  icon={<Icon size={20} />}
+                  title={cat.label}
+                  size="lg"
+                  active={settingsSubTab === cat.id}
+                  onClick={() => setSettingsSubTab(cat.id)}
                 />
-                <hr style={{ width: '100%', border: 'none', borderTop: '1px solid var(--line)', margin: '4px 0' }} />
-                <SidebarItem
-                  icon={<ImageIcon size={isElectron() ? 20 : 16} />}
-                  title={t('profile.myStrips')}
-                  description={t('profile.myStripsDesc')}
-                  size={isElectron() ? 'lg' : 'default'}
-                  active={activeTab === 'strips'}
-                  onClick={() => setActiveTab('strips')}
-                />
-                <hr style={{ width: '100%', border: 'none', borderTop: '1px solid var(--line)', margin: '4px 0' }} />
-                <SidebarItem
-                  icon={<Shield size={isElectron() ? 20 : 16} />}
-                  title={t('profile.accountSettings')}
-                  description={t('profile.accountSettingsDesc')}
-                  size={isElectron() ? 'lg' : 'default'}
-                  active={activeTab === 'settings'}
-                  onClick={() => setActiveTab('settings')}
-                />
-              </SidebarGroup>
-              {isElectron() && (
-                <SidebarGroup title={t('common.settings')}>
-                  {settingsCategories.map((cat) => {
-                    const Icon = cat.icon;
-                    return (
-                      <SidebarItem
-                        key={cat.id}
-                        icon={<Icon size={20} />}
-                        title={cat.label}
-                        size="lg"
-                        active={activeTab === 'printer' && settingsSubTab === cat.id}
-                        onClick={() => {
-                          setActiveTab('printer');
-                          setSettingsSubTab(cat.id);
-                        }}
-                      />
-                    );
-                  })}
-                </SidebarGroup>
-              )}
-            </>
-          ) : (
-            <SidebarGroup title={t('profile.groupSettings')}>
-              {settingsCategories.map((cat) => {
-                const Icon = cat.icon;
-                return (
-                  <SidebarItem
-                    key={cat.id}
-                    icon={<Icon size={20} />}
-                    title={cat.label}
-                    size="lg"
-                    active={settingsSubTab === cat.id}
-                    onClick={() => {
-                      setActiveTab('printer');
-                      setSettingsSubTab(cat.id);
-                    }}
-                  />
-                );
-              })}
-            </SidebarGroup>
-          )}
+              );
+            })}
+          </SidebarGroup>
         </Sidebar>
 
         <section className="workspace catalog-workspace" style={{ padding: '32px', overflowY: 'auto', flex: 1, position: 'relative' }}>
@@ -2436,57 +1683,16 @@ export default function ProfileScreen({ navigate }) {
         </section>
       </main>
 
-      <TemplateDrawer
-        template={selectedStrip}
-        user={user}
-        isAuthenticated={!!user}
-        onClose={() => setSelectedStrip(null)}
-        onStart={() => {
-          startBoothSession(selectedStrip);
-          setSelectedStrip(null);
-        }}
-        onEdit={!isEditingDisabled ? () => {
-          loadTemplateToEditor(selectedStrip);
-          setSelectedStrip(null);
-        } : undefined}
-      />
-
       {showAboutModal && <AboutModal onClose={() => setShowAboutModal(false)} />}
 
-      <Dialog
-        isOpen={Boolean(stripToDelete)}
-        onClose={() => setStripToDelete(null)}
-        title={t('profile.deleteStripTitle')}
-        size="sm"
-        footer={
-          <>
-            <Button onClick={() => setStripToDelete(null)}>Cancel</Button>
-            <Button variant="danger" onClick={confirmDeleteStrip}>Delete</Button>
-          </>
-        }
-      >
-        Are you sure you want to delete this strip? This action cannot be undone.
-      </Dialog>
-      <TemplateCreationWizard
-        isOpen={isWizardOpen}
-        onClose={() => setIsWizardOpen(false)}
-        onOpenAdvanced={handleOpenAdvanced}
-      />
-
       <AnimatePresence>
-        {activeTab === 'printer' && isElectron() && !isSettingsUnlocked && (
+        {!isSettingsUnlocked && (
           <PinLockOverlay
             mode={hasPinConfigured ? 'unlock' : 'setup'}
             pinLength={getSettingsPinLength()}
             onVerify={handleVerifyPin}
             onSetup={handleSetupPin}
-            onCancel={hasPinConfigured ? () => {
-              if (isElectronLocal) {
-                navigate('/');
-              } else {
-                setActiveTab('profile');
-              }
-            } : null}
+            onCancel={hasPinConfigured ? () => navigate('/') : null}
           />
         )}
       </AnimatePresence>

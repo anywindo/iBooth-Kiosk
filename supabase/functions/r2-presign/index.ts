@@ -136,23 +136,24 @@ async function createPresignedPutUrl({
   signedHeaderNames.push("host");
   canonicalHeaderLines.push(`host:${host}`);
 
-  const signedHeadersValue = signedHeaderNames.join("%3B");
+  const signedHeaders = signedHeaderNames.join(";");
 
   const queryParams: [string, string][] = [
     ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
     ["X-Amz-Credential", `${accessKeyId}/${credentialScope}`],
     ["X-Amz-Date", amzDate],
     ["X-Amz-Expires", String(expiresSeconds)],
-    ["X-Amz-SignedHeaders", signedHeadersValue],
+    ["X-Amz-SignedHeaders", signedHeaders],
   ];
 
+  // SigV4 requires every query value to be RFC 3986 encoded ("/" in the
+  // credential becomes "%2F"), otherwise R2 rejects the signature.
   const canonicalQueryString = queryParams
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([k, v]) => `${encodeRfc3986(k)}=${v}`)
+    .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
     .join("&");
 
   const canonicalHeaders = `${canonicalHeaderLines.join("\n")}\n`;
-  const signedHeaders = signedHeaderNames.join(";");
 
   const canonicalRequest = [
     "PUT",

@@ -7,10 +7,8 @@ import { Button } from '../components/Button.jsx';
 import { useAuthStore } from '../store/authStore';
 import { useStore } from '../core/useStore';
 import { Turnstile } from '@marsidev/react-turnstile';
-import { useIsMobilePortrait } from '../hooks/useIsMobilePortrait.js';
 
 export default function AuthScreen({ navigate }) {
-  const isMobilePortrait = useIsMobilePortrait();
   const location = useLocation();
   const [view, setView] = useState(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -326,7 +324,6 @@ export default function AuthScreen({ navigate }) {
                   }}
                 >
                   <Turnstile
-                    key={isMobilePortrait ? 'portrait' : 'default'}
                     ref={turnstileRef}
                     siteKey={siteKey}
                     onSuccess={(token) => setCaptchaToken(token)}
@@ -335,7 +332,6 @@ export default function AuthScreen({ navigate }) {
                     options={{
                       theme: 'auto',
                       refreshExpired: 'auto',
-                      ...(isMobilePortrait ? { size: 'flexible' } : {}),
                     }}
                   />
                 </div>

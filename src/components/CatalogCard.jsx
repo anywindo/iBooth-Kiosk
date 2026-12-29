@@ -5,7 +5,6 @@ import { Heart, Star, Share2, Trash2 } from 'lucide-react';
 import { Button } from './Button';
 import { formatTemplateDate } from './TemplateDrawer';
 import { getLocalMediaUrl } from '../core/platform';
-import { useIsMobilePortrait } from '../hooks/useIsMobilePortrait.js';
 
 export function getInitials(name) {
   if (!name) return '?';
@@ -83,7 +82,6 @@ export function CatalogCard({
   dataTour
 }) {
   const { t } = useTranslation();
-  const isMobilePortrait = useIsMobilePortrait();
   return (
     <motion.article
       className="catalog-card"
@@ -176,7 +174,7 @@ export function CatalogCard({
           <p style={{ marginTop: '8px' }}>{t('catalog.created', { date: formatTemplateDate(template.created_at) })}</p>
         </div>
         <div className="catalog-card-actions">
-          {(!disableEditing && !isMobilePortrait && isAuthenticated && (user?.role === 'super_admin' || user?.id === template.owner_id || template.owner_id === 'local')) && (
+          {(!disableEditing && isAuthenticated && (user?.role === 'super_admin' || user?.id === template.owner_id || template.owner_id === 'local')) && (
             <Button onClick={(e) => { e.stopPropagation(); loadTemplateToEditor(template); }}>{t('catalog.edit')}</Button>
           )}
           <Button variant="primary" style={{ flex: 1 }} onClick={(e) => { e.stopPropagation(); startBoothSession(template); }}>{t('catalog.start')}</Button>

@@ -26,7 +26,7 @@ import {
 import { renderLiveStripMp4, renderLiveReelMp4, renderPhotoLoopGif } from '../core/liveEncoder.js';
 import { uploadSessionToR2 } from '../core/shareService.js';
 import { reportSharedOutput } from '../core/kioskApi.js';
-import { useTutorialStore, canAutoStartTutorial } from '../store/tutorialStore.js';
+import { useTutorialStore } from '../store/tutorialStore.js';
 
 function slug(value) {
   return String(value || 'photobooth-strip')
@@ -484,20 +484,9 @@ export default function PreviewScreen({ navigate }) {
       }, 500);
     };
 
-    if (canAutoStartTutorial()) {
-      scheduleStart();
-      return () => {
-        if (timerId) clearTimeout(timerId);
-      };
-    }
-
-    const handleConsentResolved = () => {
-      scheduleStart();
-    };
-    window.addEventListener('ibooth:cookie-consent-resolved', handleConsentResolved, { once: true });
+    scheduleStart();
     return () => {
       if (timerId) clearTimeout(timerId);
-      window.removeEventListener('ibooth:cookie-consent-resolved', handleConsentResolved);
     };
   }, [isTutorialDisabled, startStageIfFirstVisit]);
 
