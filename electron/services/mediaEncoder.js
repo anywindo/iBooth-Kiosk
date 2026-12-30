@@ -1,14 +1,28 @@
 import { spawn } from 'child_process';
 import fs from 'fs';
+import { createRequire } from 'module';
 import os from 'os';
 import path from 'path';
 import ffmpegPathRaw from 'ffmpeg-static';
 
+function getFfmpegBinaryPath() {
+  if (ffmpegPathRaw) return ffmpegPathRaw;
+  // ffmpeg-static has no Windows ARM64 build; the x64 binary runs under emulation.
+  if (process.platform !== 'win32' || process.arch !== 'arm64') return null;
+  try {
+    const require = createRequire(import.meta.url);
+    return path.join(path.dirname(require.resolve('ffmpeg-static')), 'ffmpeg.exe');
+  } catch {
+    return null;
+  }
+}
+
 function resolveFfmpegPath() {
-  if (!ffmpegPathRaw) return null;
-  const unpacked = ffmpegPathRaw.replace('app.asar', 'app.asar.unpacked');
+  const binaryPath = getFfmpegBinaryPath();
+  if (!binaryPath) return null;
+  const unpacked = binaryPath.replace('app.asar', 'app.asar.unpacked');
   if (fs.existsSync(unpacked)) return unpacked;
-  if (fs.existsSync(ffmpegPathRaw)) return ffmpegPathRaw;
+  if (fs.existsSync(binaryPath)) return binaryPath;
   return null;
 }
 

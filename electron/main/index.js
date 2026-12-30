@@ -402,7 +402,7 @@ function startLocalServer() {
         }
 
         // Handle production static files (replaces file:// origin for Turnstile)
-        if (!is.dev) {
+        if (!(is.dev && process.env['ELECTRON_RENDERER_URL'])) {
           const rendererRoot = resolvePath(__dirname, '../renderer');
           const staticPath = resolveRendererStaticPath(rendererRoot, parsedUrl.pathname); // SPA fallback for unknown paths
 
