@@ -43,6 +43,8 @@ export function KioskSheet({
             style={{
               width: '100%',
               maxWidth: 920,
+              maxHeight: '100vh',
+              overflowY: 'auto',
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               borderBottomLeftRadius: 0,

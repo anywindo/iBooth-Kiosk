@@ -12,10 +12,10 @@ import {
   KioskButton,
   KioskCodeField,
   KioskIconButton,
-  KioskKeypad,
   KioskLanguageToggle,
   KioskSheet,
   KioskSlideOverlay,
+  KioskVirtualKeyboard,
 } from './kiosk/index.js';
 
 const VOUCHER_MAX_LENGTH = 32;
@@ -427,48 +427,23 @@ export function KioskWelcomeScreen({
               )}
             </div>
 
-            <KioskKeypad
-              disabled={voucherBusy}
-              backspaceDisabled={!voucherCode}
-              backspaceLabel={t('kiosk.welcome.voucherBackspace')}
-              onChar={appendChar}
-              onBackspace={removeChar}
-            />
-
-            <KioskButton
-              variant="sheet"
+            <KioskVirtualKeyboard
+              variant="inline"
+              value={voucherCode}
+              onChange={(next) => {
+                setVoucherError('');
+                setVoucherCode(next);
+              }}
+              onSubmit={submitVoucher}
+              letterCase="upper"
+              maxLength={VOUCHER_MAX_LENGTH}
+              allowSpace={false}
+              busy={voucherBusy}
+              submitLabel={t('kiosk.welcome.voucherApply')}
+              busyLabel={t('kiosk.welcome.voucherChecking')}
+              submitDisabled={!voucherCode}
               accent={accent}
-              textColor={buttonTextColor}
-              motionButton
-              motionProps={{
-                whileTap: voucherBusy || !voucherCode ? undefined : { scale: 0.98 },
-              }}
-              disabled={voucherBusy || !voucherCode}
-              onClick={(e) => {
-                e.stopPropagation();
-                submitVoucher();
-              }}
-            >
-              {voucherBusy ? (
-                <>
-                  <motion.span
-                    aria-hidden="true"
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 0.9, repeat: Infinity, ease: 'linear' }}
-                    style={{
-                      width: 20,
-                      height: 20,
-                      borderRadius: 999,
-                      border: `2.5px solid ${hexToRgba(buttonTextColor, 0.3)}`,
-                      borderTopColor: buttonTextColor
-                    }}
-                  />
-                  {t('kiosk.welcome.voucherChecking')}
-                </>
-              ) : (
-                t('kiosk.welcome.voucherApply')
-              )}
-            </KioskButton>
+            />
           </motion.div>
         </AnimatePresence>
       </KioskSheet>

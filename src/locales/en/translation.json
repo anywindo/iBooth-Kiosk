@@ -28,10 +28,6 @@
     "search": "Search",
     "searchPlaceholder": "Search templates...",
     "clearSearch": "Clear search",
-    "keyboardSpace": "Space",
-    "keyboardBackspace": "Delete character",
-    "keyboardClear": "Clear",
-    "keyboardDone": "Done",
     "format": "Format",
     "formatAll": "All",
     "strip": "Strip",
@@ -366,6 +362,13 @@
     }
   },
   "kiosk": {
+    "keyboard": {
+      "label": "Virtual keyboard",
+      "backspace": "Delete character",
+      "space": "Space",
+      "clear": "Clear",
+      "done": "Done"
+    },
     "welcome": {
       "title": "Welcome to iBooth",
       "subtitle": "Tap anywhere to start your photo session",
@@ -380,7 +383,6 @@
       "voucherChecking": "Checking...",
       "voucherClose": "Close",
       "voucherClear": "Clear code",
-      "voucherBackspace": "Delete character",
       "voucherUnavailable": "Voucher codes can only be redeemed when the kiosk is connected to iBooth Dash.",
       "voucherInvalid": "Invalid or expired voucher code."
     },

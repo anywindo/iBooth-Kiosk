@@ -102,7 +102,8 @@ export default function CatalogScreen({ navigate }) {
   const scheduleCloseSearchKeyboard = () => {
     if (searchBlurTimerRef.current) clearTimeout(searchBlurTimerRef.current);
     searchBlurTimerRef.current = setTimeout(() => {
-      if (document.activeElement !== searchInputRef.current) {
+      const active = document.activeElement;
+      if (active !== searchInputRef.current && !active?.closest('.kiosk-virtual-keyboard')) {
         setSearchKeyboardOpen(false);
       }
       searchBlurTimerRef.current = null;
@@ -539,7 +540,7 @@ export default function CatalogScreen({ navigate }) {
       statusBarRight={<div>Part of <a href="https://arwndoprtma.space" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>arwndoprtma.space</a></div>}
     >
       <main
-        className={`editor-layout catalog-layout${searchKeyboardOpen ? ' catalog-keyboard-open' : ''}`}
+        className="editor-layout catalog-layout"
         style={hideCatalogFilters ? { gridTemplateColumns: '1fr' } : undefined}
       >
         {!hideCatalogFilters && (
@@ -982,11 +983,9 @@ export default function CatalogScreen({ navigate }) {
         <KioskVirtualKeyboard
           value={searchQuery}
           onChange={setSearchQuery}
-          onClose={closeSearchKeyboard}
-          spaceLabel={t('catalog.keyboardSpace')}
-          backspaceLabel={t('catalog.keyboardBackspace')}
-          clearLabel={t('catalog.keyboardClear')}
-          doneLabel={t('catalog.keyboardDone')}
+          onSubmit={closeSearchKeyboard}
+          onBlur={scheduleCloseSearchKeyboard}
+          accent={kioskSettings?.mainUiAccentColor || kioskSettings?.welcomeAccentColor || '#6d28d9'}
         />
       )}
     </AppShell>

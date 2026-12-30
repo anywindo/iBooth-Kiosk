@@ -28,10 +28,6 @@
     "search": "Cari",
     "searchPlaceholder": "Cari template...",
     "clearSearch": "Hapus pencarian",
-    "keyboardSpace": "Spasi",
-    "keyboardBackspace": "Hapus karakter",
-    "keyboardClear": "Bersihkan",
-    "keyboardDone": "Selesai",
     "format": "Format",
     "formatAll": "Semua",
     "strip": "Strip",
@@ -366,6 +362,13 @@
     }
   },
   "kiosk": {
+    "keyboard": {
+      "label": "Keyboard virtual",
+      "backspace": "Hapus karakter",
+      "space": "Spasi",
+      "clear": "Bersihkan",
+      "done": "Selesai"
+    },
     "welcome": {
       "title": "Selamat Datang di iBooth",
       "subtitle": "Ketuk di mana saja untuk memulai sesi foto Anda",
@@ -380,7 +383,6 @@
       "voucherChecking": "Memeriksa...",
       "voucherClose": "Tutup",
       "voucherClear": "Hapus kode",
-      "voucherBackspace": "Hapus karakter",
       "voucherUnavailable": "Kode voucher hanya dapat digunakan saat mesin kiosk terhubung ke iBooth Dash.",
       "voucherInvalid": "Kode voucher tidak valid atau sudah kedaluwarsa."
     },
