@@ -26,6 +26,7 @@ import {
 import { renderLiveStripMp4, renderLiveReelMp4, renderPhotoLoopGif } from '../core/liveEncoder.js';
 import { uploadSessionToR2 } from '../core/shareService.js';
 import { reportSharedOutput } from '../core/kioskApi.js';
+import { isPreviewBackToBoothLocked } from '../core/previewSessionLock.js';
 import { useTutorialStore } from '../store/tutorialStore.js';
 
 function slug(value) {
@@ -240,7 +241,7 @@ export default function PreviewScreen({ navigate }) {
   const isTutorialDisabled = Boolean(isKioskActive && kioskSettings?.disableTutorial);
   const [showNewSessionDialog, setShowNewSessionDialog] = useState(false);
   const [printCopies, setPrintCopies] = useState(1);
-  const [printState, setPrintState] = useState('idle'); // 'idle' | 'printing' | 'printed'
+  const [printState, setPrintState] = useState(() => (sessionMedia.hasPrinted ? 'printed' : 'idle')); // 'idle' | 'printing' | 'printed'
   const [showReprintPayment, setShowReprintPayment] = useState(false);
   const [showOperatorReprintPin, setShowOperatorReprintPin] = useState(false);
   const printStateRef = useRef(printState);
@@ -269,7 +270,6 @@ export default function PreviewScreen({ navigate }) {
     printState,
     disablePrinting,
   });
-  const isBackToBoothLocked = isKioskActive && printState !== 'idle';
   const configuredMaxCopies = isKioskActive ? (Number(kioskSettings?.maxPrintCopies) || 0) : 0;
   const maxAllowedCopies = configuredMaxCopies > 0 ? Math.min(99, configuredMaxCopies) : 99;
 
@@ -307,10 +307,16 @@ export default function PreviewScreen({ navigate }) {
   const [loopGifUrl, setLoopGifUrl] = useState(null);
   const [gifSize, setGifSize] = useState({ width: 720, height: 405 });
   const [showQrDialog, setShowQrDialog] = useState(false);
-  const [qrStatus, setQrStatus] = useState('idle'); // 'idle' | 'uploading' | 'ready' | 'error'
+  const [qrStatus, setQrStatus] = useState(() => (sessionMedia.shareInfo?.shareUrl ? 'ready' : 'idle')); // 'idle' | 'uploading' | 'ready' | 'error'
   const [qrStatusText, setQrStatusText] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const isBackToBoothLocked = isPreviewBackToBoothLocked({
+    isKioskActive,
+    printState,
+    qrStatus,
+    sessionMedia,
+  });
   const liveEncodePromiseRef = useRef(null);
   const reelEncodePromiseRef = useRef(null);
   const gifEncodePromiseRef = useRef(null);
@@ -638,16 +644,19 @@ export default function PreviewScreen({ navigate }) {
   async function handleDownloadActive() {
     const base = filename || 'photobooth';
     if (activeTab === 'live' && sessionMedia.liveVideoBlob) {
+      setSessionMedia({ hasDownloaded: true });
       const ext = sessionMedia.liveVideoBlob.type.includes('webm') ? 'webm' : 'mp4';
       triggerBlobDownload(sessionMedia.liveVideoBlob, `${base}-live.${ext}`);
       return;
     }
     if (activeTab === 'reel' && sessionMedia.liveReelBlob) {
+      setSessionMedia({ hasDownloaded: true });
       const ext = sessionMedia.liveReelBlob.type.includes('webm') ? 'webm' : 'mp4';
       triggerBlobDownload(sessionMedia.liveReelBlob, `${base}-live-photo.${ext}`);
       return;
     }
     if (activeTab === 'gif' && sessionMedia.loopGifBlob) {
+      setSessionMedia({ hasDownloaded: true });
       triggerBlobDownload(sessionMedia.loopGifBlob, `${base}-loop.gif`);
       return;
     }
@@ -656,6 +665,9 @@ export default function PreviewScreen({ navigate }) {
 
   async function handleDownloadAll() {
     const base = filename || 'photobooth';
+    if (session.image || sessionMedia.liveVideoBlob || sessionMedia.liveReelBlob || sessionMedia.loopGifBlob) {
+      setSessionMedia({ hasDownloaded: true });
+    }
     await downloadFinal();
     if (sessionMedia.liveVideoBlob) {
       const ext = sessionMedia.liveVideoBlob.type.includes('webm') ? 'webm' : 'mp4';
@@ -672,6 +684,7 @@ export default function PreviewScreen({ navigate }) {
 
   function downloadSingleCapture(src, index) {
     if (!src) return;
+    setSessionMedia({ hasDownloaded: true });
     const base = filename || 'photobooth';
     const link = document.createElement('a');
     link.href = src;
@@ -681,6 +694,9 @@ export default function PreviewScreen({ navigate }) {
 
   function downloadAllSingles() {
     const valid = (sessionMedia.stillCaptures || []).filter(Boolean);
+    if (valid.length > 0) {
+      setSessionMedia({ hasDownloaded: true });
+    }
     valid.forEach((src, idx) => {
       setTimeout(() => downloadSingleCapture(src, idx), idx * 180);
     });
@@ -697,6 +713,7 @@ export default function PreviewScreen({ navigate }) {
   async function handleGetQrCode() {
     if (!isElectron()) return;
     setShowQrDialog(true);
+    if (qrStatus === 'uploading' || sessionMedia.isUploadingQr) return;
     if (sessionMedia.shareInfo?.shareUrl) {
       if (!qrDataUrl) {
         const dataUrl = await QRCode.toDataURL(sessionMedia.shareInfo.shareUrl, { width: 480, margin: 2 });
@@ -708,6 +725,7 @@ export default function PreviewScreen({ navigate }) {
 
     try {
       setQrStatus('uploading');
+      setSessionMedia({ isUploadingQr: true });
       setQrStatusText('Finalizing Live Photo & GIF...');
 
       const [stillStripBlob, liveVideoBlob, liveReelBlob, loopGifBlob] = await Promise.all([
@@ -736,7 +754,7 @@ export default function PreviewScreen({ navigate }) {
       });
 
       const dataUrl = await QRCode.toDataURL(shareInfo.shareUrl, { width: 480, margin: 2 });
-      setSessionMedia({ shareInfo });
+      setSessionMedia({ shareInfo, isUploadingQr: false });
       setQrDataUrl(dataUrl);
       setQrStatus('ready');
 
@@ -762,6 +780,7 @@ export default function PreviewScreen({ navigate }) {
       }
     } catch (err) {
       console.error('[Preview] QR upload failed:', err);
+      setSessionMedia({ isUploadingQr: false });
       setQrStatus('error');
       setQrStatusText(err?.message || 'Upload failed');
       showToast(`QR share failed: ${err?.message || 'Upload error'}`, 'danger');
@@ -770,6 +789,7 @@ export default function PreviewScreen({ navigate }) {
 
   async function downloadFinal() {
     if (!session.image) return;
+    setSessionMedia({ hasDownloaded: true });
     const offscreen = document.createElement('canvas');
     offscreen.width = exportWidth;
     offscreen.height = exportHeight;
@@ -1012,6 +1032,7 @@ export default function PreviewScreen({ navigate }) {
       })
         .then(() => {
           setPrintState('printed');
+          setSessionMedia({ hasPrinted: true });
           showToast(t('toasts.printedSuccess'), 'success');
           useKioskStore.getState().rememberLastPrintImage(imagePath);
           useKioskStore.getState().recordPrintJob(targetCopies);
@@ -1026,6 +1047,7 @@ export default function PreviewScreen({ navigate }) {
     }
 
     setPrintState('printed');
+    setSessionMedia({ hasPrinted: true });
     useKioskStore.getState().rememberLastPrintImage(finalCanvas.toDataURL('image/png'));
     const win = window.open('', '_blank', 'width=900,height=1200');
     if (!win) return;
@@ -1096,9 +1118,9 @@ export default function PreviewScreen({ navigate }) {
     <AppShell
       title={t('preview.title')}
       hideAuthButton={true}
-      onBack={hideBackToCatalog ? undefined : () => navigate(`/booth/${template.id}`, { state: { returnTo } })}
+      onBack={hideBackToCatalog || isBackToBoothLocked ? undefined : () => navigate(`/booth/${template.id}`, { state: { returnTo } })}
       onNavigateAttempt={(action) => {
-        if (hideBackToCatalog) {
+        if (hideBackToCatalog || isBackToBoothLocked) {
           setShowFinishKioskDialog(true);
         } else {
           setShowExitDialog(true);
@@ -1753,6 +1775,11 @@ export default function PreviewScreen({ navigate }) {
             <Button onClick={() => setShowExitDialog(false)}>{t('common.cancel')}</Button>
             <Button variant="danger" onClick={() => {
               setShowExitDialog(false);
+              if (isBackToBoothLocked) {
+                resetKioskSessionToStart();
+                navigate('/', { replace: true });
+                return;
+              }
               clearSessionMedia();
               clearFinalSession();
               setBooth(null);

@@ -23,6 +23,7 @@ import { loadLut, applyLutToCanvas, applyLutToImageData, createWebGlLutRenderer 
 import { applyDuotoneToCanvas, applyDuotoneToImageData, createWebGlDuotoneRenderer } from '../core/duotone.js';
 import { DuotoneBubble } from '../components/DuotoneBubble.jsx';
 import { createLiveRingBuffer } from '../core/liveCapture.js';
+import { isPreviewBackToBoothLocked } from '../core/previewSessionLock.js';
 import { useTutorialStore } from '../store/tutorialStore.js';
 import { Select } from '../components/ui/Select.jsx';
 
@@ -280,10 +281,18 @@ export default function BoothScreen({ navigate }) {
   const setCameraStream = useStore((store) => store.setCameraStream);
   const booth = useStore((store) => store.booth);
   const setBooth = useStore((store) => store.setBooth);
+  const sessionMedia = useStore((store) => store.sessionMedia);
   const clearSessionMedia = useStore((store) => store.clearSessionMedia);
   const incrementUsage = useStore((store) => store.incrementUsage);
   const stopCameraStream = useStore((store) => store.stopCameraStream);
   const startStageIfFirstVisit = useTutorialStore((s) => s.startStageIfFirstVisit);
+
+  useEffect(() => {
+    if (!isPreviewBackToBoothLocked({ isKioskActive, sessionMedia })) return;
+    if (!sessionMedia?.sessionId && !sessionMedia?.stillStripBlob) return;
+    const previewPath = sessionMedia?.sessionId ? `/preview/${sessionMedia.sessionId}` : '/preview';
+    navigate(previewPath, { replace: true, state: { returnTo } });
+  }, [isKioskActive, sessionMedia, navigate, returnTo]);
 
   useEffect(() => {
     if (isTutorialDisabled) return;
@@ -953,6 +962,9 @@ export default function BoothScreen({ navigate }) {
         liveReelBlob: null,
         loopGifBlob: null,
         shareInfo: null,
+        hasPrinted: false,
+        hasDownloaded: false,
+        isUploadingQr: false,
       });
 
       const sessionToStore = { ...currentSession };
