@@ -130,7 +130,12 @@ try {
     const destDir = path.join(rootDir, 'node_modules', ...pkg.name.split('/'));
     fs.mkdirSync(destDir, { recursive: true });
 
-    const tarResult = spawnSync('tar', ['-xzf', resolvedTgz, '--strip-components=1', '-C', destDir], {
+    // Git Bash's GNU tar on Windows treats drive-letter paths as remote hosts.
+    // Use Windows' built-in bsdtar so absolute paths like C:\... extract correctly.
+    const tarBinary = process.platform === 'win32'
+      ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+      : 'tar';
+    const tarResult = spawnSync(tarBinary, ['-xzf', resolvedTgz, '--strip-components=1', '-C', destDir], {
       stdio: 'inherit',
     });
     if (tarResult.error) {
