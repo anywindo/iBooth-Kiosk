@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Dash, Database &amp; Edge — iBooth Kiosk Docs</title>
+  <meta name="description" content="Referensi 15 endpoint Dash API, 18 tabel database PostgreSQL Supabase beserta RLS, dan 4 Supabase Edge Functions." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="api-and-database">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Teknis &amp; Referensi</div>
+        <h1>API Dash, Database &amp; Edge</h1>
+        <p class="page-lead">
+          Referensi lengkap seluruh endpoint HTTP yang dipanggil ke iBooth Dash, skema 18 tabel database Supabase beserta kebijakan Row-Level Security, serta 4 Supabase Edge Functions.
+        </p>
+
+        <h2 id="dash-api">15 Endpoint API iBooth Dash</h2>
+        <p>
+          Semua panggilan di <code>src/core/kioskApi.js</code> menyertakan header <code>Authorization: Bearer &lt;supabase_access_token&gt;</code>, otomatis melakukan <code>refreshSession()</code> dan mengulang permintaan satu kali jika menerima HTTP <code>401</code>, serta melewati proxy main-process <code>dashApiRequest()</code> saat berjalan di Electron.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Path Endpoint</th>
+                <th>Fungsi &amp; Payload Utama</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/devices/register</code></td>
+                <td>Mendaftarkan perangkat (<code>deviceId</code>, <code>deviceName</code>, <code>paperCapacity</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/devices/heartbeat</code></td>
+                <td>Mengirim status hardware, telemetri OS/disk/uptime, dan <code>hardwareConfig</code></td>
+              </tr>
+              <tr>
+                <td><code>GET</code></td>
+                <td><code>/api/devices/commands/:commandId</code></td>
+                <td>Mengambil detail &amp; status terkini perintah remote (<code>?deviceId=</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/devices/commands/:commandId/ack</code></td>
+                <td>Mengakui perintah setelah dieksekusi (<code>{ deviceId }</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/devices/shared-outputs</code></td>
+                <td>Melaporkan metadata hasil QR share (URL, r2Keys, totalSizeBytes) ke Dash</td>
+              </tr>
+              <tr>
+                <td><code>GET</code></td>
+                <td><code>/api/devices/templates</code></td>
+                <td>Mengambil daftar template terkelola milik tenant (<code>?deviceId=</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/devices/templates</code></td>
+                <td>Mendorong template lokal baru/teredit (<code>deviceId</code>, <code>template</code>, <code>localId</code>, <code>clientUpdatedAt</code>)</td>
+              </tr>
+              <tr>
+                <td><code>DELETE</code></td>
+                <td><code>/api/devices/templates/:templateId</code></td>
+                <td>Menghapus template terkelola di Dash (<code>?deviceId=</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/qris/create</code></td>
+                <td>Membuat tagihan QRIS (<code>deviceId</code>, opsional <code>transactionType</code>, <code>voucherCode</code>)</td>
+              </tr>
+              <tr>
+                <td><code>GET</code></td>
+                <td><code>/api/qris/status</code></td>
+                <td>Memeriksa status transaksi QRIS (<code>?transactionId=&amp;orderId=</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/qris/cancel</code></td>
+                <td>Membatalkan transaksi QRIS aktif (<code>deviceId</code>, <code>transactionId</code>/<code>orderId</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/booth-pass/issue</code></td>
+                <td>Menerbitkan Booth Pass UUID setelah pembayaran lunas (<code>deviceId</code>, <code>transactionId</code>, <code>templateId</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/booth-pass/verify</code></td>
+                <td>Memverifikasi keabsahan Booth Pass sebelum masuk Booth (<code>deviceId</code>, <code>passId</code>, <code>templateId</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/booth-pass/revoke</code></td>
+                <td>Mencabut Booth Pass saat sesi tamu selesai atau di-reset (<code>deviceId</code>, <code>passId</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST</code></td>
+                <td><code>/api/vouchers/redeem</code></td>
+                <td>Validasi (<code>dryRun: true</code>) atau penukaran voucher (<code>dryRun: false</code>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="database-schema">18 Tabel Database &amp; Kebijakan RLS</h2>
+        <p>Skema database berada di <code>supabase/migrations/</code> dan dibagi dengan iBooth Dash:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kelompok</th>
+                <th>Nama Tabel (<code>public.*</code>)</th>
+                <th>Keterangan &amp; Keamanan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Katalog &amp; Profil</td>
+                <td><code>profiles</code>, <code>templates</code>, <code>template_sessions</code>, <code>github_cache</code></td>
+                <td>Profil kreator, katalog template cloud, analitik penggunaan template, dan cache kontributor.</td>
+              </tr>
+              <tr>
+                <td>Tenant &amp; Perangkat</td>
+                <td><code>tenants</code>, <code>tenant_members</code>, <code>kiosk_devices</code>, <code>device_usage_logs</code></td>
+                <td>Multi-tenant (role <code>owner</code>/<code>admin</code>) dicek lewat fungsi <code>is_tenant_member()</code> &amp; <code>has_tenant_role()</code>. Trigger <code>protect_kiosk_device_privileged_columns</code> melarang klien mengubah <code>license_status</code>, <code>license_expires_at</code>, <code>tenant_id</code>, dan <code>device_id</code> tanpa <code>service_role</code>.</td>
+              </tr>
+              <tr>
+                <td>Perintah &amp; Sinkronisasi</td>
+                <td><code>device_commands</code>, <code>tenant_templates</code>, <code>shared_outputs</code></td>
+                <td>Antrean perintah remote, template sinkronisasi tenant, dan log output QR yang dibagikan.</td>
+              </tr>
+              <tr>
+                <td>Pembayaran &amp; Booth Pass</td>
+                <td><code>tenant_payment_configs</code>, <code>transactions</code>, <code>webhook_events</code>, <code>kiosk_booth_passes</code>, <code>kiosk_payments</code></td>
+                <td><code>tenant_payment_configs</code>, <code>webhook_events</code>, dan <code>kiosk_booth_passes</code> terkunci penuh (hanya <code>service_role</code>).</td>
+              </tr>
+              <tr>
+                <td>Voucher &amp; Rate Limit</td>
+                <td><code>vouchers</code>, <code>api_rate_limits</code></td>
+                <td>Kode diskon/gratis dengan batas pemakaian atomik dan rate limiting persisten antar-isolate.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="edge-functions">4 Supabase Edge Functions</h2>
+        <ul>
+          <li>
+            <strong><code>r2-presign</code></strong> (<code>supabase/functions/r2-presign/index.ts</code>): Menghasilkan URL PUT AWS SigV4 untuk Cloudflare R2. Membutuhkan secrets Supabase: <code>R2_ACCOUNT_ID</code>, <code>R2_ACCESS_KEY_ID</code>, <code>R2_SECRET_ACCESS_KEY</code>, <code>R2_PUBLIC_URL</code>, dan opsional <code>R2_BUCKET_NAME</code> (default <code>ibooth</code>). Membatasi maks 24 file, maks 30 MB/file, dan 30 request/menit/IP.
+          </li>
+          <li>
+            <strong><code>share</code></strong> (<code>supabase/functions/share/index.ts</code>): Mengembalikan tag HTML Open Graph untuk 12 bot media sosial (Twitterbot, facebookexternalhit, WhatsApp, Discordbot, TelegramBot, Slackbot, dll.) dan mengalihkan browser biasa ke aplikasi.
+          </li>
+          <li>
+            <strong><code>midtrans-qris</code></strong> &amp; <strong><code>midtrans-webhook</code></strong>: Fungsi Midtrans legacy untuk charge, pengecekan status, klaim booth pass legacy, dan verifikasi signature webhook SHA-512.
+          </li>
+        </ul>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

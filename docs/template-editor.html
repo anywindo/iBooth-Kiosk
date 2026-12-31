@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor Template &amp; Sync — iBooth Kiosk Docs</title>
+  <meta name="description" content="Preset kanvas 300 DPI, sistem layer Konva, deteksi slot AI, Template Creation Wizard, dan sinkronisasi template dua arah dengan iBooth Dash." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="template-editor">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Panduan Operasional</div>
+        <h1>Editor Template &amp; Sync</h1>
+        <p class="page-lead">
+          Rancang strip foto secara presisi dengan editor Konva multi-layer, Template Creation Wizard dengan deteksi slot otomatis, dan sinkronisasi dua arah dengan iBooth Dash.
+        </p>
+
+        <h2 id="canvas-presets">5 Preset Kanvas &amp; Metadata Template</h2>
+        <p>Seluruh preset kanvas di <code>src/core/constants.js</code> (<code>CANVAS_PRESETS</code>) menggunakan resolusi standar cetak <strong>300 DPI</strong>:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID Preset</th>
+                <th>Nama</th>
+                <th>Dimensi Piksel</th>
+                <th>Ukuran Fisik</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>strip-51x152</code> <span class="badge badge-accent">Default</span></td>
+                <td>Photo Strip 51 x 152 mm</td>
+                <td><code>602 &times; 1795 px</code></td>
+                <td>51 &times; 152 mm</td>
+              </tr>
+              <tr>
+                <td><code>strip-2x6</code></td>
+                <td>Photo Strip 2 x 6 in</td>
+                <td><code>600 &times; 1800 px</code></td>
+                <td>50.8 &times; 152.4 mm</td>
+              </tr>
+              <tr>
+                <td><code>print-4x6-portrait</code></td>
+                <td>Print 4 x 6 in Portrait</td>
+                <td><code>1200 &times; 1800 px</code></td>
+                <td>101.6 &times; 152.4 mm</td>
+              </tr>
+              <tr>
+                <td><code>print-4x6-landscape</code></td>
+                <td>Print 6 x 4 in Landscape</td>
+                <td><code>1800 &times; 1200 px</code></td>
+                <td>152.4 &times; 101.6 mm</td>
+              </tr>
+              <tr>
+                <td><code>square-4x4</code></td>
+                <td>Square 4 x 4 in</td>
+                <td><code>1200 &times; 1200 px</code></td>
+                <td>101.6 &times; 101.6 mm</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><strong>12 Tema Template</strong> (<code>TEMPLATE_THEMES</code>): <code>General</code>, <code>Wedding</code>, <code>Birthday</code>, <code>Graduation</code>, <code>Anniversary</code>, <code>Party &amp; Festival</code>, <code>Corporate</code>, <code>Baby &amp; Bridal Shower</code>, <code>Retro &amp; Vintage</code>, <code>Seasonal &amp; Holiday</code>, <code>Movie</code>, <code>Other</code>.</p>
+        <p><strong>4 Gaya Warna</strong> (<code>TEMPLATE_COLOR_STYLES</code>): <code>Light</code>, <code>Dark</code>, <code>Monochrome</code>, <code>Colorful</code>.</p>
+
+        <h2 id="sistem-layer">Sistem Layer Konva &amp; Blend Mode</h2>
+        <p>Berdasarkan <code>src/components/editor/layerModel.js</code>, editor mendukung <strong>10 tipe layer</strong> dengan properti umum (posisi, rotasi, opasitas, visibilitas, kunci, <code>flipX</code>/<code>flipY</code>, dan bayangan drop-shadow):</p>
+        <ul>
+          <li><strong>Tipe Layer</strong>: <code>slot</code> (area foto dengan <code>radius</code> sudut &amp; mode <code>fit: 'cover'</code>), <code>rect</code>, <code>ellipse</code>, <code>star</code>, <code>polygon</code>, <code>line</code>, <code>arrow</code>, <code>text</code>, <code>image</code> (stiker/overlay), dan <code>group</code>.</li>
+          <li><strong>Isian Warna &amp; Gradient</strong>: Layer bentuk mendukung warna solid atau gradient linear dengan sudut kustom (<code>getGradientPoints()</code>).</li>
+          <li><strong>6 Blend Mode</strong>: <code>source-over</code> (Normal), <code>multiply</code>, <code>screen</code>, <code>overlay</code>, <code>darken</code>, dan <code>lighten</code>.</li>
+          <li><strong>Tipografi</strong>: 7 Google Fonts dimuat dinamis (<code>Inter</code>, <code>Playfair Display</code>, <code>Montserrat</code>, <code>Bebas Neue</code>, <code>Pacifico</code>, <code>Poppins</code>, <code>Space Mono</code>) ditambah 4 font sistem (<code>Georgia</code>, <code>Courier New</code>, <code>Impact</code>, <code>Arial</code>).</li>
+        </ul>
+
+        <h2 id="fitur-editor">Alat Tata Letak, Wizard &amp; Deteksi Slot AI</h2>
+        <ul>
+          <li><strong>Ruler, Guide &amp; Snapping</strong>: Penggaris DPI tinggi, garis bantu (guides) yang dapat ditarik, serta snapping otomatis ke tepi kanvas dan objek lain.</li>
+          <li><strong>Rotasi &amp; Penataan Presisi</strong>: Handle rotasi dengan snap setiap 15&deg;, tombol putar 90&deg;/reset di inspektor, perataan kanvas, distribusi jarak/gap, dan penyamaan ukuran.</li>
+          <li><strong>Context Menu &amp; Native Menu macOS</strong>: Klik kanan untuk salin, tempel, duplikat, ubah urutan tumpukan, grup/ungrup, balik, atau hapus. Di macOS, menu bar native (<code>editor:setMenu</code>) menyediakan pintasan <em>New Template</em>, <em>Save Template</em> (<kbd>Cmd</kbd>+<kbd>S</kbd>), <em>Upload Frame</em>, <em>Undo</em> (<kbd>Cmd</kbd>+<kbd>Z</kbd>), dan <em>Redo</em> (<kbd>Shift</kbd>+<kbd>Cmd</kbd>+<kbd>Z</kbd>).</li>
+          <li><strong>Template Creation Wizard &amp; Auto-Slot</strong>: Unggah frame PNG/JPG melalui Wizard dan biarkan <code>frameSlotAi.js</code> mendeteksi area foto secara otomatis dalam dua lintasan terpisah (untuk frame berlubang transparan maupun frame solid opaque) dengan penambahan bleed <strong>4 px</strong> agar tidak ada celah tepi.</li>
+        </ul>
+
+        <h2 id="sync-dash">Sinkronisasi Template Dua Arah dengan iBooth Dash</h2>
+        <div class="diagram-card">
+          <svg viewBox="0 0 760 150" width="760" height="150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram Sinkronisasi Template Dua Arah">
+            <defs>
+              <marker id="arrow-sync" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+              </marker>
+            </defs>
+            <rect x="20" y="30" width="220" height="84" rx="10" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="130" y="56" text-anchor="middle" font-size="13" font-weight="700" fill="var(--svg-text)">Penyimpanan Lokal Kiosk</text>
+            <text x="130" y="76" text-anchor="middle" font-size="11" fill="var(--svg-muted)">templates/index.json</text>
+            <text x="130" y="94" text-anchor="middle" font-size="11" fill="var(--svg-muted)">frames/dash_&lt;id&gt;.* + deleted_ids.json</text>
+
+            <line x1="242" y1="54" x2="496" y2="54" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-sync)" />
+            <text x="370" y="45" text-anchor="middle" font-size="11" fill="var(--accent)">Push dirtyForDash &amp; deletedIds (max 10 MB)</text>
+
+            <line x1="498" y1="90" x2="244" y2="90" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-sync)" />
+            <text x="370" y="108" text-anchor="middle" font-size="11" fill="var(--accent)">Pull managedTemplates &rarr; cache frame lokal</text>
+
+            <rect x="500" y="30" width="240" height="84" rx="10" fill="var(--svg-box-accent)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="620" y="56" text-anchor="middle" font-size="13" font-weight="700" fill="var(--svg-text)">iBooth Dash &amp; Supabase</text>
+            <text x="620" y="76" text-anchor="middle" font-size="11" fill="var(--svg-muted)">tenant_templates</text>
+            <text x="620" y="94" text-anchor="middle" font-size="11" fill="var(--svg-muted)">/api/devices/templates</text>
+          </svg>
+          <p class="diagram-caption">Mekanisme sinkronisasi dua arah pada electron/services/fileStorage.js dan src/store/kioskStore.js.</p>
+        </div>
+
+        <ul>
+          <li><strong>Cache Lokal &amp; Offline-First</strong>: Template dari Dash diunduh melalui <code>syncManagedTemplates()</code> dan disimpan di <code>templates/index.json</code> dengan gambar frame di-cache ke <code>templates/frames/dash_&lt;id&gt;.&lt;ext&gt;</code>. Berkas <code>dash_*</code> lama yang tidak lagi dipakai dibersihkan otomatis.</li>
+          <li><strong>Pelacakan Perubahan Lokal</strong>: Setiap pembuatan atau penyuntingan lokal menandai <code>dirtyForDash: true</code>. Penghapusan template terkelola dicatat ke <code>templates/deleted_ids.json</code> hingga Dash mengonfirmasi penghapusan (<code>ackDeletedIds</code>).</li>
+          <li><strong>Batas Ukuran Frame Push</strong>: Frame lokal berkapasitas di atas <code>10 MB</code> (<code>MAX_SYNC_FRAME_BYTES</code>) tidak ikut didorong inline ke Dash.</li>
+          <li><strong>Kontrol Katalog &amp; Share Link</strong>: Katalog menyediakan tombol refresh manual (termasuk di samping tab <strong>Template Cloud</strong>), mempertahankan tombol <strong>Template Baru</strong> di luar sesi kiosk aktif, dan mendukung tautan berbagi dengan pratinjau Open Graph melalui Edge Function <code>share</code>.</li>
+        </ul>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

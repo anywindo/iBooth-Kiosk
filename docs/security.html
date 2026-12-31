@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Keamanan &amp; Lisensi — iBooth Kiosk Docs</title>
+  <meta name="description" content="Arsitektur keamanan Electron sandbox, enkripsi safeStorage, OAuth nonce, Dash proxy allowlist, Server-Issued Booth Pass, dan lisensi AGPL-3.0-only." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="security">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Teknis &amp; Referensi</div>
+        <h1>Keamanan &amp; Lisensi</h1>
+        <p class="page-lead">
+          Kontrol keamanan berlapis pada klien desktop Electron, local HTTP server, proxy API, otorisasi pembayaran, penyimpanan R2, serta kebijakan pelaporan kerentanan.
+        </p>
+
+        <h2 id="keamanan-electron">Lapisan Keamanan Electron &amp; Penyimpanan</h2>
+        <ul>
+          <li><strong>Isolasi Renderer</strong>: Jendela utama dikonfigurasi dengan <code>sandbox: true</code>, <code>contextIsolation: true</code>, <code>nodeIntegration: false</code>, dan <code>webSecurity: true</code>. Renderer hanya mengakses OS lewat <code>window.electronAPI</code>.</li>
+          <li><strong>Auth Vault Terenkripsi</strong>: Token sesi tenant disimpan dalam <code>kiosk/auth-vault.json</code> menggunakan Electron <code>safeStorage.encryptString()</code> (Keychain macOS, DPAPI Windows, atau libsecret Linux) dengan izin berkas <code>0o600</code> dan direktori <code>0o700</code>. Jika <code>rememberMe === false</code>, vault dibersihkan.</li>
+          <li><strong>PIN Operator 6-Digit</strong>: PIN wajib disetel saat pertama kali menjalankan app desktop dan di-hash dengan SHA-256 salted (<code>ibooth-pin-v1:&lt;pin&gt;</code>) sebelum disimpan.</li>
+        </ul>
+
+        <h2 id="keamanan-jaringan">Keamanan Local Server, OAuth Nonce &amp; Dash Proxy</h2>
+        <ul>
+          <li><strong>Validasi Host Header</strong>: Server HTTP lokal di <code>127.0.0.1:&lt;port&gt;</code> menolak permintaan apa pun yang header <code>Host</code>-nya tidak sama persis dengan <code>127.0.0.1:&lt;localServerPort&gt;</code>.</li>
+          <li><strong>OAuth Callback Nonce</strong>: Login Google eksternal dilindungi nonce acak <code>32 byte</code> (<code>crypto.randomBytes(32)</code>), TTL <code>10 menit</code>, validasi constant-time <code>crypto.timingSafeEqual()</code>, hangus setelah satu kali pakai (single-use), dan batas payload POST <code>64 KB</code>.</li>
+          <li><strong>Pembatasan Media Lokal (<code>/local-media</code>)</strong>: Memeriksa path kanonis dengan <code>fs.realpathSync()</code> untuk memastikan file berada di dalam <code>userData/templates</code> atau <code>userData/sessions</code> serta membatasi ekstensi gambar saja.</li>
+          <li><strong>Allowlist Origin &amp; Normalisasi Path Dash Proxy</strong>: <code>dashApiRequest()</code> hanya mengizinkan origin terpercaya (Dash default, localhost/127.0.0.1:3000, atau <code>VITE_DASH_API_URL</code>). Helper <code>resolveDashApiUrl()</code> di <code>electron/services/dashApiPath.js</code> melakukan dekode URI hingga 3 kali, menolak segmen <code>.</code>/<code>..</code> serta karakter kontrol/backslash, dan memastikan pathname tetap di bawah <code>/api</code>.</li>
+        </ul>
+
+        <h2 id="keamanan-pembayaran">Keamanan Pembayaran, Rate Limit &amp; Presigned R2</h2>
+        <ul>
+          <li><strong>Server-Issued Booth Pass</strong>: Sesi berbayar tidak bisa dibuka hanya dengan memanipulasi state JavaScript di renderer. Kiosk wajib mengantongi UUID pass dari <code>kiosk_booth_passes</code> yang diverifikasi ulang sebelum memasuki Booth.</li>
+          <li><strong>Rate Limiting Persisten &amp; Batas Voucher</strong>: Tabel <code>api_rate_limits</code> dan kolom batas voucher mencegah penyalahgunaan atau race condition pemakaian voucher secara bersamaan.</li>
+          <li><strong>Tanda Tangan R2 Ketat</strong>: Edge Function <code>r2-presign</code> membuat <code>sessionId</code> di server, membatasi nama file pada daftar putih kanonis, membatasi ukuran (maks 30 MB) &amp; jumlah (maks 24 file), menandatangani <code>content-length</code> dan <code>content-type</code> dalam AWS SigV4, serta menerapkan rate limit 30 request/menit/IP.</li>
+          <li><strong>Proteksi Kolom Lisensi DB</strong>: Trigger PostgreSQL <code>protect_kiosk_device_privileged_columns</code> mencegah klien non-<code>service_role</code> mengubah kolom lisensi atau kepemilikan tenant.</li>
+        </ul>
+
+        <h2 id="pelaporan-lisensi">Kebijakan Keamanan &amp; Lisensi AGPL-3.0-only</h2>
+        <p>Berdasarkan <code>SECURITY.md</code>, hanya seri rilis terbaru <strong>1.x</strong> yang secara resmi mendapat pembaruan keamanan.</p>
+        <div class="callout callout-danger">
+          <div class="callout-title">Jangan Buka Isu Publik untuk Kerentanan</div>
+          <p>Jika Anda menemukan celah keamanan, laporkan secara privat melalui fitur <strong>Private Vulnerability Reporting</strong> pada tab <strong>Security</strong> di repositori GitHub <code>anywindo/iBooth-Kiosk</code> atau hubungi pengelola secara langsung dengan langkah reproduksi dan dampaknya.</p>
+        </div>
+        <p>
+          <strong>Lisensi</strong>: iBooth Kiosk dilisensikan di bawah <strong>GNU Affero General Public License v3.0</strong> (<code>AGPL-3.0-only</code>). Hak cipta &copy; 2026 Arwindo Sendy Pratama. Lihat berkas <code>LICENSE</code> di root repositori untuk naskah lengkapnya.
+        </p>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

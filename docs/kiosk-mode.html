@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mode Kiosk &amp; Operator — iBooth Kiosk Docs</title>
+  <meta name="description" content="Alur tamu kiosk, siklus session timer, penguncian OS, pintasan operator, 20 kontrol kiosk, branding, dan jadwal operasional WIB." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="kiosk-mode">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Panduan Operasional</div>
+        <h1>Mode Kiosk &amp; Operator</h1>
+        <p class="page-lead">
+          Pelajari cara kerja alur tamu (guest flow), penguncian jendela sistem operasi, timer sesi otomatis, pintasan rahasia operator, 20 kontrol pembatasan UI, serta jadwal operasional WIB.
+        </p>
+
+        <h2 id="alur-tamu">Alur Tamu &amp; Logika Gate</h2>
+        <p>
+          Urutan layar sebelum tamu masuk ke katalog ditentukan oleh helper <code>getFirstKioskGate()</code> dan <code>getNextKioskGate()</code> di <code>src/core/kioskGates.js</code> serta orkestrator di <code>src/App.jsx</code>.
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 880 170" width="880" height="170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram Alur Tamu iBooth Kiosk">
+            <defs>
+              <marker id="arrow-kiosk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+              </marker>
+            </defs>
+            <rect x="8" y="32" width="112" height="58" rx="10" fill="var(--svg-box-accent)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="64" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">1. Welcome</text>
+            <text x="64" y="74" text-anchor="middle" font-size="10" fill="var(--svg-muted)">+ Voucher</text>
+
+            <line x1="120" y1="61" x2="146" y2="61" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-kiosk)" />
+
+            <rect x="148" y="32" width="112" height="58" rx="10" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="204" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">2. Terms</text>
+            <text x="204" y="74" text-anchor="middle" font-size="10" fill="var(--svg-muted)">Scroll &amp; Setuju</text>
+
+            <line x1="260" y1="61" x2="286" y2="61" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-kiosk)" />
+
+            <rect x="288" y="32" width="116" height="58" rx="10" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="346" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">3. QRIS</text>
+            <text x="346" y="74" text-anchor="middle" font-size="10" fill="var(--svg-muted)">Booth Pass</text>
+
+            <line x1="404" y1="61" x2="430" y2="61" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-kiosk)" />
+
+            <rect x="432" y="32" width="112" height="58" rx="10" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="488" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">4. Splash</text>
+            <text x="488" y="74" text-anchor="middle" font-size="10" fill="var(--svg-muted)">Jika Timer &gt; 0</text>
+
+            <line x1="544" y1="61" x2="570" y2="61" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-kiosk)" />
+
+            <rect x="572" y="32" width="94" height="58" rx="10" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="619" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">5. Catalog</text>
+            <text x="619" y="74" text-anchor="middle" font-size="10" fill="var(--svg-muted)">Pilih Frame</text>
+
+            <line x1="666" y1="61" x2="692" y2="61" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-kiosk)" />
+
+            <rect x="694" y="32" width="84" height="58" rx="10" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="736" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">6. Booth</text>
+            <text x="736" y="74" text-anchor="middle" font-size="10" fill="var(--svg-muted)">Foto &amp; Efek</text>
+
+            <line x1="778" y1="61" x2="796" y2="61" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-kiosk)" />
+
+            <rect x="798" y="32" width="76" height="58" rx="10" fill="var(--svg-box-accent)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="836" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">7. Preview</text>
+            <text x="836" y="74" text-anchor="middle" font-size="10" fill="var(--svg-muted)">Cetak &amp; QR</text>
+
+            <path d="M 836 90 L 836 132 L 64 132 L 64 94" fill="none" stroke="var(--svg-muted)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-kiosk)" />
+            <text x="450" y="150" text-anchor="middle" font-size="11" fill="var(--svg-muted)">Sesi selesai / Timer habis / Reset otomatis &rarr; Hapus Booth Pass &amp; media memori</text>
+          </svg>
+          <p class="diagram-caption">Alur tamu di Mode Kiosk. Gerbang Welcome, Terms, Payment, dan Splash bersifat opsional sesuai konfigurasi.</p>
+        </div>
+
+        <ul>
+          <li><strong>Auto-Return Inaktif</strong>: Jika tamu berhenti di layar <code>terms</code> atau <code>payment</code> selama <strong>2 menit</strong> tanpa aktivitas (<code>pointerdown</code>, <code>keydown</code>, <code>touchstart</code>, <code>mousemove</code>, <code>scroll</code>), kiosk otomatis kembali ke gerbang awal.</li>
+          <li><strong>Pengecualian Layar Pembayaran</strong>: Layar QRIS dilewati secara otomatis jika perangkat berada di mode <code>free_event</code>, sudah memiliki <code>authorizedBoothPass</code> yang valid, memiliki <code>freeSessionCredits &gt; 0</code> dari Dash, atau memiliki voucher gratis yang valid.</li>
+          <li><strong>Commit Voucher Gratis</strong>: Voucher gratis hanya di-redeem ke server (<code>redeemKioskVoucher</code>) tepat saat tamu melangkah ke sesi aktif (<code>next === 'active'</code>) agar kuota voucher tidak terbuang bila tamu membatalkan di layar Terms.</li>
+        </ul>
+
+        <h2 id="session-timer">Siklus Timer Sesi &amp; Grace Period</h2>
+        <ul>
+          <li><strong>Durasi Sesi</strong>: Konfigurasi <code>sessionDurationMinutes</code> bernilai <code>0</code> hingga <code>120</code> menit (default <code>10</code> menit). Nilai <code>0</code> menonaktifkan timer dan menyembunyikan layar Splash.</li>
+          <li><strong>Peringatan Waktu</strong>: Toast peringatan muncul saat sisa waktu mencapai <strong>2 menit</strong> (jika durasi awal &gt; 2 menit) dan <strong>1 menit</strong> (jika durasi awal &gt; 1 menit).</li>
+          <li><strong>Grace Period 60 Detik</strong>: Jika waktu habis tepat saat tamu berada di layar <code>/preview</code>, sistem memberikan perpanjangan satu kali selama <strong>60 detik</strong> (<code>kioskGraceUsed</code>) agar tamu dapat menyelesaikan proses cetak atau unduh QR.</li>
+          <li><strong>Auto-Pause di Settings</strong>: Saat operator membuka halaman Settings (<code>/profile</code>), penghitung waktu sesi otomatis dijeda dan dilanjutkan kembali ketika operator keluar dari Settings.</li>
+          <li><strong>Pemulihan Sesi &amp; Pembersihan</strong>: State sesi tamu (<code>boothPass</code>, <code>kioskStep</code>, <code>kioskSessionEndsAt</code>, <code>kioskGraceUsed</code>) disimpan di <code>guest-session.json</code> untuk bertahan dari restart aplikasi. Saat sesi berakhir atau di-reset, media di memori dibersihkan dan booth pass dicabut.</li>
+        </ul>
+
+        <h2 id="kontrol-operator">Penguncian Jendela &amp; Pintasan Operator</h2>
+        <p>Saat <code>applyKioskMode(win, true)</code> dijalankan di proses utama Electron:</p>
+        <ul>
+          <li>Jendela dipaksa <code>fullScreen</code> dan <code>kiosk</code>, serta <code>alwaysOnTop(true, 'screen-saver')</code>.</li>
+          <li>Jendela tidak dapat diminimalkan (<code>setMinimizable(false)</code>) dan tidak dapat ditutup (<code>setClosable(false)</code>).</li>
+          <li>Di macOS, tombol traffic light disembunyikan (<code>setWindowButtonVisibility(false)</code>) dan jendela tampil di semua workspace.</li>
+          <li>Saat operator membuka Settings atau dialog cetak non-silent, <code>alwaysOnTop</code> diturunkan sementara agar color picker, dialog file, dan dialog cetak sistem muncul di atas jendela kiosk.</li>
+        </ul>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Aksi Operator</th>
+                <th>Cara Mengakses</th>
+                <th>Catatan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Buka Pengaturan (Settings)</td>
+                <td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> (atau <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> di macOS)</td>
+                <td>Memerlukan PIN 6-digit; timer sesi dijeda selama Settings terbuka</td>
+              </tr>
+              <tr>
+                <td>Operator Reprint (Mode Event / Setelah Cetak)</td>
+                <td>Tahan tombol <strong>Printed</strong> selama <code>1200 ms</code> atau tekan <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>)</td>
+                <td>Memerlukan PIN 6-digit untuk mencetak ulang saat tombol cetak utama terkunci</td>
+              </tr>
+              <tr>
+                <td>Perpanjang / Reset Sesi Aktif</td>
+                <td><strong>Settings &rarr; Kiosk Mode &rarr; Active Session Controls</strong></td>
+                <td>Tambah waktu +2 menit atau reset paksa ke layar Welcome</td>
+              </tr>
+              <tr>
+                <td>Keluar dari Mode Kiosk</td>
+                <td><strong>Settings &rarr; Kiosk Mode &rarr; Exit Kiosk Mode</strong></td>
+                <td>Memulihkan frame jendela normal dan menonaktifkan auto-kiosk</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="kontrol-kiosk">Referensi Lengkap 20 Kontrol Kiosk</h2>
+        <p>
+          Semua opsi berikut didefinisikan dalam <code>DEFAULT_KIOSK_SETTINGS</code> di <code>src/core/constants.js</code> dan hanya berlaku saat Mode Kiosk aktif (bisa diatur lokal maupun didorong dari Dash melalui <code>update_hardware_settings</code>):
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kategori</th>
+                <th>Key Konfigurasi</th>
+                <th>Default</th>
+                <th>Fungsi Saat Diaktifkan / Dinonaktifkan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Access &amp; Header</td>
+                <td><code>disableEditing</code></td>
+                <td><code>true</code></td>
+                <td>Menyembunyikan tombol edit/buat template dan memblokir rute <code>/editor</code></td>
+              </tr>
+              <tr>
+                <td>Access &amp; Header</td>
+                <td><code>disableLogin</code></td>
+                <td><code>true</code></td>
+                <td>Menyembunyikan kontrol login akun publik dan memblokir rute <code>/auth</code></td>
+              </tr>
+              <tr>
+                <td>Access &amp; Header</td>
+                <td><code>disableLanguageSwitch</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan tombol ganti bahasa (ID / EN) di header</td>
+              </tr>
+              <tr>
+                <td>Access &amp; Header</td>
+                <td><code>disableThemeSwitch</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan tombol ganti tema terang/gelap</td>
+              </tr>
+              <tr>
+                <td>Access &amp; Header</td>
+                <td><code>disableTutorial</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan tombol Bantuan (<code>?</code>) dan menonaktifkan tutorial otomatis</td>
+              </tr>
+              <tr>
+                <td>Catalog &amp; Navigation</td>
+                <td><code>disableCloudTemplates</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan tab Template Cloud di katalog</td>
+              </tr>
+              <tr>
+                <td>Catalog &amp; Navigation</td>
+                <td><code>disableCatalogFilters</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan filter tema, gaya warna, dan pengurutan katalog</td>
+              </tr>
+              <tr>
+                <td>Catalog &amp; Navigation</td>
+                <td><code>disableTemplateSocial</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan tombol suka (like), rating, dan tautan berbagi template</td>
+              </tr>
+              <tr>
+                <td>Catalog &amp; Navigation</td>
+                <td><code>allowBackToCatalog</code></td>
+                <td><code>false</code></td>
+                <td>Mengizinkan tamu kembali dari layar Booth ke Katalog untuk mengganti frame</td>
+              </tr>
+              <tr>
+                <td>Camera Booth</td>
+                <td><code>disableCameraSelect</code></td>
+                <td><code>true</code></td>
+                <td>Menyembunyikan pemilih perangkat kamera dari tamu</td>
+              </tr>
+              <tr>
+                <td>Camera Booth</td>
+                <td><code>disableEffects</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan bilah efek/filter dan memaksa efek ke <code>Normal</code></td>
+              </tr>
+              <tr>
+                <td>Camera Booth</td>
+                <td><code>disableRetake</code></td>
+                <td><code>false</code></td>
+                <td>Menonaktifkan tombol retake dan pintasan <kbd>R</kbd> setelah foto diambil</td>
+              </tr>
+              <tr>
+                <td>Camera Booth</td>
+                <td><code>disableMirrorToggle</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan tombol pembalik cermin kamera</td>
+              </tr>
+              <tr>
+                <td>Camera Booth</td>
+                <td><code>disableTimerControl</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan tombol ubah durasi hitung mundur (countdown)</td>
+              </tr>
+              <tr>
+                <td>Camera Booth</td>
+                <td><code>disableAutoMode</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan sakelar Auto Capture dan memaksa pengambilan manual</td>
+              </tr>
+              <tr>
+                <td>Preview, Print &amp; Share</td>
+                <td><code>disablePrinting</code></td>
+                <td><code>false</code></td>
+                <td>Menonaktifkan tombol cetak dan opsi reprint</td>
+              </tr>
+              <tr>
+                <td>Preview, Print &amp; Share</td>
+                <td><code>disableQrShare</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan fitur unggah R2 dan modal kode QR unduhan</td>
+              </tr>
+              <tr>
+                <td>Preview, Print &amp; Share</td>
+                <td><code>allowDirectDownload</code></td>
+                <td><code>false</code></td>
+                <td>Mengizinkan tombol unduh file langsung dari layar Preview</td>
+              </tr>
+              <tr>
+                <td>Preview, Print &amp; Share</td>
+                <td><code>disableLiveOutputs</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan tab/pembuatan Live Strip video, Live Reel, dan Loop GIF</td>
+              </tr>
+              <tr>
+                <td>Preview, Print &amp; Share</td>
+                <td><code>disableBackToBooth</code></td>
+                <td><code>false</code></td>
+                <td>Menyembunyikan tombol kembali ke Booth dari layar Preview</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="branding-ui">Kustomisasi Welcome Screen &amp; Branding UI</h2>
+        <p>
+          Pengaturan pada tab <strong>Branding &amp; Welcome</strong> memungkinkan operator mengganti judul (<code>welcomeTitle</code>), subjudul (<code>welcomeSubtitle</code>), teks tombol (<code>welcomeButtonText</code>), logo welcome (<code>welcomeLogoUrl</code>), tipe latar belakang (<code>image</code> atau <code>color</code>), <code>welcomeOverlayOpacity</code> (<code>0</code>–<code>1</code>), warna teks, serta nama merek dan logo di header utama (<code>mainUiBrandName</code>, <code>mainUiLogoUrl</code>).
+        </p>
+        <p>
+          Saat Mode Kiosk aktif, <code>mainUiAccentColor</code> (atau <code>welcomeAccentColor</code>) secara dinamis menimpa variabel CSS global (<code>--accent</code>, <code>--accent-strong</code>, <code>--accent-soft</code>, <code>--accent-bg</code>, <code>--accent-border</code>, <code>--accent-2</code>, <code>--accent-2-strong</code>, <code>--focus</code>) dan <code>mainUiTheme</code> dapat memaksa tema <code>light</code>, <code>dark</code>, atau <code>inherit</code>. Semua override dibersihkan otomatis saat keluar dari Mode Kiosk.
+        </p>
+        <p>
+          Antarmuka Settings menggunakan pola <strong>Apple HIG Split-View</strong> dengan 6 kategori: <code>hardware</code>, <code>kiosk</code>, <code>payment</code>, <code>branding</code>, <code>security</code>, dan <code>updates</code>.
+        </p>
+
+        <h2 id="jadwal-operasional">Jam Operasional (WIB), Maintenance &amp; Lisensi</h2>
+        <p>
+          Fungsi <code>resolveDeviceLockState()</code> di <code>src/core/deviceSchedule.js</code> mengevaluasi status kunci mesin secara realtime maupun setiap heartbeat:
+        </p>
+        <ul>
+          <li><strong>Jam Operasional WIB (UTC+7)</strong>: Jika <code>operating_hours_enabled</code> aktif dengan format <code>HH:MM</code> (<code>open_time</code> &amp; <code>close_time</code>), sistem mendukung jadwal normal (mis. <code>09:00–21:00</code>) maupun jadwal lintas tengah malam/overnight (mis. <code>18:00–02:00</code>). Di luar jam tersebut, kiosk terkunci dengan pesan jadwal.</li>
+          <li><strong>Maintenance Mode</strong>: Flag <code>maintenance_mode</code> dari Dash langsung mengunci layar tamu dengan pesan kustom <code>maintenance_message</code> dan selalu menang atas jadwal operasional.</li>
+          <li><strong>Status Lisensi</strong>: Nilai <code>license_status</code> pada tabel <code>kiosk_devices</code> dapat berupa <code>active</code>, <code>expired</code>, atau <code>suspended</code>. Jika bukan <code>active</code>, layar kunci lisensi akan ditampilkan.</li>
+        </ul>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

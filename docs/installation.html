@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instalasi &amp; Setup Awal — iBooth Kiosk Docs</title>
+  <meta name="description" content="Panduan mengunduh installer macOS, Windows, dan Linux, mengatasi Gatekeeper macOS, serta setup awal PIN dan iBooth Dash." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="installation">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Memulai</div>
+        <h1>Instalasi &amp; Setup Awal</h1>
+        <p class="page-lead">
+          Unduh installer resmi untuk platform Anda, selesaikan pengaturan PIN operator 6-digit, uji perangkat keras, dan hubungkan mesin ke akun iBooth Dash.
+        </p>
+
+        <h2 id="unduh-installer">Unduh &amp; Installer Per Platform</h2>
+        <p>
+          Installer resmi dipublikasikan di halaman <a href="https://github.com/anywindo/iBooth-Kiosk/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> setiap kali tag rilis <code>v*</code> didorong ke repositori (dikonfigurasi melalui <code>electron-builder.yml</code>).
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Platform</th>
+                <th>Arsitektur</th>
+                <th>Nama Artefak Installer</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>macOS</td>
+                <td>Apple Silicon (<code>arm64</code>)</td>
+                <td><code>iBooth-x.x.x-mac-arm64.dmg</code> (juga tersedia <code>.zip</code>)</td>
+              </tr>
+              <tr>
+                <td>macOS</td>
+                <td>Intel (<code>x64</code>)</td>
+                <td><code>iBooth-x.x.x-mac-x64.dmg</code> (juga tersedia <code>.zip</code>)</td>
+              </tr>
+              <tr>
+                <td>Windows</td>
+                <td>x64</td>
+                <td><code>iBooth-x.x.x-win-x64.exe</code> (NSIS)</td>
+              </tr>
+              <tr>
+                <td>Windows</td>
+                <td>ARM64</td>
+                <td><code>iBooth-x.x.x-win-arm64.exe</code> (NSIS, FFmpeg via emulasi x64)</td>
+              </tr>
+              <tr>
+                <td>Linux</td>
+                <td>x64</td>
+                <td><code>iBooth-x.x.x-linux-x86_64.AppImage</code> atau <code>.deb</code></td>
+              </tr>
+              <tr>
+                <td>Linux</td>
+                <td>ARM64</td>
+                <td><code>iBooth-x.x.x-linux-arm64.AppImage</code> atau <code>.deb</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-note">
+          <div class="callout-title">Perilaku Installer Windows (NSIS)</div>
+          <p>Installer Windows dikonfigurasi dengan <code>oneClick: false</code> dan <code>allowToChangeInstallationDirectory: true</code> sehingga operator dapat memilih folder instalasi. Opsi <code>deleteAppDataOnUninstall: false</code> menjaga template lokal, konfigurasi perangkat, dan vault tetap aman saat memperbarui atau memasang ulang aplikasi.</p>
+        </div>
+
+        <h2 id="macos-gatekeeper">macOS: "App is damaged" atau "Unidentified Developer"</h2>
+        <p>
+          Build macOS yang belum ditandatangani (unsigned) dapat diblokir oleh Gatekeeper macOS. Buka <strong>System Settings &rarr; Privacy &amp; Security</strong> lalu klik <strong>Open Anyway</strong> pada pesan terkait iBooth.
+        </p>
+        <p>Jika aplikasi masih diblokir, hapus atribut karantina dari salinan lokal Anda:</p>
+        <pre data-lang="bash"><code>sudo xattr -rd com.apple.quarantine "/Applications/iBooth.app"</code></pre>
+        <p>Jika macOS melaporkan bahwa aplikasi rusak (<em>"App is damaged"</em>), terapkan tanda tangan ad-hoc lokal:</p>
+        <pre data-lang="bash"><code>sudo codesign --force --deep --sign - "/Applications/iBooth.app"</code></pre>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">Catatan</div>
+          <p>Kedua perintah di atas hanya memodifikasi salinan lokal <code>/Applications/iBooth.app</code> di Mac Anda dan tidak memengaruhi data template maupun sesi.</p>
+        </div>
+
+        <h2 id="setup-kiosk">Pengaturan Awal Kiosk (5 Langkah)</h2>
+        <p>Pada peluncuran pertama di aplikasi desktop, Anda akan diarahkan secara otomatis ke <code>/profile?tab=printer</code> untuk membuat PIN pengaturan.</p>
+
+        <ol class="steps">
+          <li>
+            <strong>Buat PIN Pengaturan 6-Digit</strong><br />
+            PIN wajib berformat 6 digit angka (<code>^\d{6}$</code>). Aplikasi menyimpannya dalam bentuk hash SHA-256 dengan salt <code>ibooth-pin-v1:</code> di <code>localStorage</code>. PIN ini melindungi seluruh halaman Settings dan fitur Operator Reprint.
+          </li>
+          <li>
+            <strong>Atur Printer &amp; Kamera (Settings &rarr; Hardware &amp; Export)</strong><br />
+            Pilih printer fisik (atau gunakan <code>Save as PDF</code> / <code>Dummy Printer (Test)</code> untuk pengujian), sesuaikan opsi driver CUPS bila tersedia, dan pilih kamera default. Jalankan <strong>Test Print</strong> dan <strong>Test Camera</strong> untuk memverifikasi perangkat keras.
+          </li>
+          <li>
+            <strong>Hubungkan ke iBooth Dash (Settings &rarr; Payment)</strong><br />
+            Masuk menggunakan akun tenant iBooth Dash Anda lalu klik <strong>Sign In &amp; Connect Machine</strong>. Aktifkan <strong>Remember Me</strong> agar token sesi disimpan terenkripsi di <code>auth-vault.json</code> melalui Electron <code>safeStorage</code> dan tetap aktif setelah restart.
+          </li>
+          <li>
+            <strong>Konfigurasi Mode Operasi &amp; Pengalaman Tamu</strong><br />
+            Atur mode pembayaran (<code>paid</code> atau <code>free_event</code>) dan harga sesi/reprint dari iBooth Dash. Sesuaikan opsi pembatasan UI dan timer pada <strong>Settings &rarr; Kiosk Mode</strong> serta tampilan sambutan pada <strong>Settings &rarr; Branding &amp; Welcome</strong>.
+          </li>
+          <li>
+            <strong>Aktifkan Mode Kiosk</strong><br />
+            Klik <strong>Enter Kiosk Mode</strong> di pengaturan atau pilih <strong>Launch Kiosk Mode</strong> dari menu akun. Status <code>kioskSettings.enabled</code> disimpan sehingga aplikasi otomatis kembali masuk ke Mode Kiosk setiap kali dinyalakan ulang.
+          </li>
+        </ol>
+
+        <h2 id="pembaruan-app">Pemeriksaan Pembaruan &amp; Single-Instance Lock</h2>
+        <ul>
+          <li><strong>Notifikasi Pembaruan</strong>: Di mode produksi, <code>electron/main/index.js</code> memeriksa endpoint <code>https://api.github.com/repos/anywindo/iBooth-Kiosk/releases/latest</code> saat startup dan setiap <code>6 jam</code> (<code>21.600.000 ms</code>). Aplikasi bersifat <em>notify-only</em>: jika ada versi baru (non-draft, non-prerelease), tombol atau dialog di tab <strong>Updates</strong> akan membuka halaman GitHub Releases di browser eksternal.</li>
+          <li><strong>Single-Instance Lock</strong>: Aplikasi memanggil <code>app.requestSingleInstanceLock()</code> saat startup. Jika pengguna mencoba membuka instance kedua, instance kedua langsung keluar dan jendela iBooth yang sudah berjalan akan dipulihkan serta diberi fokus.</li>
+        </ul>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

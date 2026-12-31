@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iBooth Kiosk Docs — Dokumentasi Resmi v1.0.0</title>
+  <meta name="description" content="Dokumentasi lengkap iBooth Kiosk: aplikasi desktop photobooth berbasis Electron &amp; React untuk kiosk berbayar QRIS maupun acara gratis." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="index">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="hero-card" id="ikhtisar">
+          <div class="hero-brand">
+            <img src="./assets/ibootlogo-cb.png" alt="iBooth Logo" class="brand-logo-light" />
+            <img src="./assets/ibootlogo-cw.png" alt="iBooth Logo" class="brand-logo-dark" />
+            <span class="badge badge-accent">v1.0.0 &bull; AGPL-3.0-only</span>
+          </div>
+          <h1>Dokumentasi iBooth Kiosk</h1>
+          <p class="page-lead">
+            Panduan lengkap instalasi, pengoperasian kiosk, integrasi <strong>iBooth Dash</strong>, pembayaran <strong>QRIS</strong>, editor template Konva, hingga arsitektur teknis dan keamanan untuk <strong>iBooth Kiosk</strong>.
+          </p>
+          <div class="hero-actions">
+            <a href="./installation.html" class="btn btn-primary">Mulai Instalasi</a>
+            <a href="./kiosk-mode.html" class="btn">Panduan Mode Kiosk</a>
+            <a href="./architecture.html" class="btn">Arsitektur &amp; IPC</a>
+            <a href="https://github.com/anywindo/iBooth-Dash" target="_blank" rel="noopener noreferrer" class="btn">iBooth Dash &nearr;</a>
+          </div>
+        </div>
+
+        <p>
+          <strong>iBooth Kiosk</strong> adalah aplikasi desktop photobooth sumber terbuka berbasis Electron dan React. Tamu memilih template, mengambil foto, mencetak strip foto secara senyap (silent print), dan mengunduh hasil foto atau video melalui kode QR. Operator mengelola perangkat, harga, jadwal operasional, voucher, serta branding melalui <a href="https://github.com/anywindo/iBooth-Dash" target="_blank" rel="noopener noreferrer">iBooth Dash</a>.
+        </p>
+
+        <h2 id="fitur-utama">Fitur Utama</h2>
+        <div class="card-grid">
+          <a href="./kiosk-mode.html" class="info-card">
+            <h3>Mode Kiosk Terkunci</h3>
+            <p>Full-screen guest mode dengan Welcome screen, Terms &amp; Privacy, timer sesi (0–120 menit), 20 kontrol pembatasan UI, dan reset otomatis antar tamu.</p>
+          </a>
+          <a href="./booth-and-output.html" class="info-card">
+            <h3>Booth, Filter &amp; Output Media</h3>
+            <p>24 efek termasuk 6 Film 3D LUT WebGL, Duo Tone kustom, Live Strip MP4, Live Photo Reel, Loop GIF, cetak CMYK/RGB, dan berbagi QR Cloudflare R2.</p>
+          </a>
+          <a href="./template-editor.html" class="info-card">
+            <h3>Editor Template &amp; Sync</h3>
+            <p>Editor berbasis layer Konva dengan ruler, guide, snapping, deteksi slot otomatis, serta sinkronisasi dua arah dengan iBooth Dash.</p>
+          </a>
+          <a href="./dash-and-payments.html" class="info-card">
+            <h3>iBooth Dash, QRIS &amp; Remote</h3>
+            <p>Pembayaran QRIS terikat server-issued booth pass, penukaran voucher, mode event gratis, heartbeat 30 detik, dan 11 perintah kendali jarak jauh.</p>
+          </a>
+        </div>
+
+        <h2 id="alur-ringkas">Ringkasan Alur Tamu (Guest Flow)</h2>
+        <p>Saat Mode Kiosk aktif, tamu melewati gerbang (gate) yang dapat dikonfigurasi sebelum masuk ke katalog dan kamera:</p>
+        <ol class="steps">
+          <li><strong>Welcome Screen</strong> — Layar sambutan kustom dengan opsi input kode voucher melalui keypad sentuh atau keyboard virtual.</li>
+          <li><strong>Terms &amp; Privacy</strong> — Persetujuan syarat &amp; ketentuan (mendukung Markdown kustom serta Bahasa Indonesia dan Inggris).</li>
+          <li><strong>QRIS Payment</strong> — Pembayaran QRIS (otomatis dilewati pada mode <code>free_event</code>, voucher gratis, atau kredit sesi gratis dari Dash).</li>
+          <li><strong>Session Splash</strong> — Layar mulai sesi jika timer sesi (<code>sessionDurationMinutes &gt; 0</code>) diaktifkan.</li>
+          <li><strong>Catalog &rarr; Booth &rarr; Preview</strong> — Pemilihan template, pengambilan foto dengan efek &amp; live clip, cetak, serta unduh QR.</li>
+        </ol>
+
+        <h2 id="panduan-peran">Navigasi Berdasarkan Peran</h2>
+        <div class="card-grid">
+          <a href="./installation.html" class="info-card">
+            <h3>Operator Kiosk</h3>
+            <p>Instalasi DMG/EXE/AppImage, setup PIN 6-digit, kalibrasi printer &amp; kamera, pintasan operator, dan reprint.</p>
+          </a>
+          <a href="./development.html" class="info-card">
+            <h3>Pengembang &amp; Self-Host</h3>
+            <p>Konfigurasi <code>.env</code>, script pengembangan, build binary native Sharp/FFmpeg, unit test, dan workflow GitHub Actions.</p>
+          </a>
+          <a href="./api-and-database.html" class="info-card">
+            <h3>Integrator Dash &amp; Backend</h3>
+            <p>Referensi 15 endpoint Dash API, 18 tabel PostgreSQL Supabase dengan RLS, serta 4 Supabase Edge Functions.</p>
+          </a>
+        </div>
+
+        <h2 id="tech-stack">Stack Teknologi &amp; Versi Paket</h2>
+        <p>Berikut adalah pustaka dan runtime utama yang tercatat pada <code>package.json</code> versi <code>1.0.0</code>:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Komponen</th>
+                <th>Paket / Teknologi</th>
+                <th>Versi</th>
+                <th>Peran</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Desktop Runtime</td>
+                <td><code>electron</code></td>
+                <td><code>^43.2.0</code></td>
+                <td>Window management, kiosk lock, IPC, printing, local server</td>
+              </tr>
+              <tr>
+                <td>Build Bundler</td>
+                <td><code>electron-vite</code> / <code>vite</code></td>
+                <td><code>^6.0.0-beta.1</code> / <code>^8.1.3</code></td>
+                <td>Bundling terpisah untuk proses main, preload, dan renderer</td>
+              </tr>
+              <tr>
+                <td>UI Framework</td>
+                <td><code>react</code> &amp; <code>react-dom</code></td>
+                <td><code>^19.2.7</code></td>
+                <td>Antarmuka katalog, booth, preview, editor, dan settings</td>
+              </tr>
+              <tr>
+                <td>Routing &amp; Animasi</td>
+                <td><code>react-router-dom</code> / <code>framer-motion</code></td>
+                <td><code>^7.18.2</code> / <code>^12.42.2</code></td>
+                <td>Navigasi layar dan transisi antar tampilan</td>
+              </tr>
+              <tr>
+                <td>State &amp; I18n</td>
+                <td><code>zustand</code> / <code>i18next</code></td>
+                <td><code>^5.0.14</code> / <code>^26.3.6</code></td>
+                <td>State aplikasi, state perangkat kiosk, dan lokalisasi ID/EN</td>
+              </tr>
+              <tr>
+                <td>Canvas Editor</td>
+                <td><code>konva</code> &amp; <code>react-konva</code></td>
+                <td><code>^10.14.0</code> &amp; <code>^19.3.2</code></td>
+                <td>Editor template multi-layer dengan transformasi &amp; snapping</td>
+              </tr>
+              <tr>
+                <td>Pengolahan Gambar &amp; Video</td>
+                <td><code>sharp</code> / <code>ffmpeg-static</code></td>
+                <td><code>^0.35.3</code> / <code>^5.3.0</code></td>
+                <td>Konversi CMYK print gamut, encoding Live Strip MP4 &amp; Loop GIF</td>
+              </tr>
+              <tr>
+                <td>Fallback Encoder Web</td>
+                <td><code>mp4-muxer</code> / <code>gifenc</code></td>
+                <td><code>^5.2.2</code> / <code>^1.0.3</code></td>
+                <td>Encoding WebCodecs MP4 dan Web Worker GIF</td>
+              </tr>
+              <tr>
+                <td>Backend &amp; Storage</td>
+                <td><code>@supabase/supabase-js</code></td>
+                <td><code>^2.110.0</code></td>
+                <td>Autentikasi tenant, database PostgreSQL, Edge Functions</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

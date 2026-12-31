@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Riwayat Rilis — iBooth Kiosk Docs</title>
+  <meta name="description" content="Catatan rilis lengkap iBooth Kiosk dari v1.0.0 hingga v0.0.1-alpha berdasarkan CHANGELOG.md." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="changelog">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Bantuan &amp; Rilis</div>
+        <h1>Riwayat Rilis (Changelog)</h1>
+        <p class="page-lead">
+          Ringkasan riwayat perubahan resmi iBooth Kiosk dari <code>v1.0.0</code> hingga <code>v0.0.1-alpha</code> sesuai berkas <code>CHANGELOG.md</code>.
+        </p>
+
+        <h2 id="v1-0-0">[1.0.0] &mdash; 2026-12-31 &mdash; Secure Payments, Template Sync &amp; Operator Reprint</h2>
+        <ul>
+          <li><strong>Pembayaran &amp; Booth Pass</strong>: Mengikat setiap sesi berbayar ke server-issued booth pass, persistensi sesi tamu di disk, commit voucher gratis tepat saat lanjut, batas pemakaian voucher di server, re-check QRIS saat timer habis/batal, dan pembatasan proxy Dash ke path <code>/api</code> ter-normalisasi.</li>
+          <li><strong>Cetak &amp; Ekspor</strong>: Reprint khusus operator di Mode Event (tahan tombol <strong>Printed</strong> atau <kbd>Ctrl/Cmd+Shift+P</kbd> + PIN), perintah remote <code>reprint_last</code>, dan penerapan penuh PPI/bleed/RGB vs CMYK pada cetak &amp; test print.</li>
+          <li><strong>Dash Sync &amp; Kontrol Perangkat</strong>: Sinkronisasi template dua arah dengan Dash + cache frame lokal, pelaporan <code>shared-outputs</code>, jam operasional WIB (termasuk jadwal overnight), antrean perintah serial, dan single-instance lock.</li>
+          <li><strong>Pengalaman Kiosk &amp; Platform</strong>: Keyboard virtual bersama untuk voucher &amp; pencarian template, kunci <strong>Back to Booth</strong> pasca-cetak/QR/unduh, dukungan Windows ARM64 (emulasi FFmpeg x64), dekode path statis berspasi, dan penghapusan situs marketing lama.</li>
+        </ul>
+
+        <h2 id="v0-0-9">[0.0.9] &amp; [0.0.8] &mdash; 2026-12-25 s.d. 2026-12-26</h2>
+        <ul>
+          <li><strong>v0.0.9 (Security Hardening, Voucher Redesign &amp; Performance)</strong>: Autentikasi Midtrans QRIS, pembatasan host server lokal &amp; direktori <code>/local-media</code>, nonce OAuth sekali pakai, <code>sessionId</code> R2 buatan server, rate limit persisten, keypad voucher baru, paywall hanya di kiosk mode, serta lazy-load &amp; throttle thumbnail efek.</li>
+          <li><strong>v0.0.8 (iBooth Dash Integration, Remote Control &amp; Vouchers)</strong>: Integrasi penuh iBooth Dash (registrasi, heartbeat 30 detik, <code>auth-vault.json</code> terenkripsi, Remember Me), status lisensi &amp; maintenance realtime, perintah remote (<code>grant_free_session</code>, <code>force_logout</code>, <code>reload_ui</code>, <code>restart_app</code>, <code>reset_to_idle</code>, <code>test_print</code>, <code>test_camera</code>, <code>unlock_settings</code>, <code>update_hardware_settings</code>), telemetri OS/disk, dan drag-and-drop swap foto di Booth.</li>
+        </ul>
+
+        <h2 id="v0-0-7">[0.0.7], [0.0.6] &amp; [0.0.5] &mdash; 2026-12-23 s.d. 2026-12-24</h2>
+        <ul>
+          <li><strong>v0.0.7</strong>: Midtrans QRIS live dengan webhook &amp; verifikasi fallback, reprint berbayar di Preview, cek pembaruan notify-only via GitHub Releases, dan dukungan Linux ARM64 (<code>AppImage</code> &amp; <code>deb</code>).</li>
+          <li><strong>v0.0.6</strong>: Desain ulang Settings bergaya Apple HIG Split-View, paket Linux x64, dan standardisasi PIN 6-digit wajib saat peluncuran pertama.</li>
+          <li><strong>v0.0.5</strong>: 20 kontrol kiosk dalam 4 kategori, filter Vice LUT &amp; Duo Tone dengan color picker kustom, tata letak potret mobile, rotasi snap 15&deg; di editor, dan perubahan lisensi ke <code>AGPL-3.0-only</code>.</li>
+        </ul>
+
+        <h2 id="v0-0-4">[0.0.4] hingga [0.0.1-alpha] &mdash; 2026-07-15 s.d. 2026-12-19</h2>
+        <ul>
+          <li><strong>v0.0.4</strong>: Peluncuran awal Mode Kiosk full-screen, Welcome/Terms/Splash, timer sesi + grace period 60 detik, dan Settings bertab ID/EN.</li>
+          <li><strong>v0.0.3</strong>: Perombakan total Editor Konva (layer shapes/text/image/group, ruler, guide, snapping), tutorial pertama kali, Default Camera, dan login Google eksternal di desktop.</li>
+          <li><strong>v0.0.2</strong>: Film 3D LUT (Kodachrome, Disposable, Gold 200, Golden, Portra 400), Auto Capture, Live Photo (MP4/Reel/GIF), QR Sharing ke R2, perbaikan multi-copy &amp; macOS silent print via <code>lp</code>, serta lokalisasi ID/EN.</li>
+          <li><strong>v0.0.1-stable / beta / alpha</strong>: Template Creation Wizard dengan deteksi slot otomatis, aplikasi desktop Electron awal, dukungan CMYK, katalog cloud Supabase, like &amp; rating komunitas, serta peluncuran awal proyek.</li>
+        </ul>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pengembangan, Build &amp; CI/CD — iBooth Kiosk Docs</title>
+  <meta name="description" content="Setup lokal, 8 environment variables, npm scripts, native binary scripts (sharp/ffmpeg), 11 unit tests, GitHub Actions, dan cara host di GitHub Pages." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="development">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Teknis &amp; Referensi</div>
+        <h1>Pengembangan, Build &amp; CI/CD</h1>
+        <p class="page-lead">
+          Panduan lengkap menjalankan lingkungan pengembangan lokal, konfigurasi variabel <code>.env</code>, skrip build lintas platform, unit test, alur GitHub Actions, dan cara host dokumentasi ini di GitHub Pages.
+        </p>
+
+        <h2 id="env-vars">Setup Lokal &amp; 8 Variabel Lingkungan (.env)</h2>
+        <p>Prasyarat: <strong>Node.js 22.12 atau lebih baru</strong> dan <strong>Git</strong>.</p>
+        <pre data-lang="bash"><code>git clone https://github.com/anywindo/iBooth-Kiosk.git
+cd iBooth-Kiosk
+npm install
+npm run dev</code></pre>
+
+        <p>Buat berkas <code>.env</code> di root proyek (nilai <code>VITE_*</code> ditanamkan saat build, jadi hanya masukkan kunci publik):</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Variabel</th>
+                <th>Status</th>
+                <th>Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>VITE_SUPABASE_URL</code></td>
+                <td><span class="badge badge-accent">Wajib</span></td>
+                <td>URL proyek Supabase untuk autentikasi, database, dan Edge Functions</td>
+              </tr>
+              <tr>
+                <td><code>VITE_SUPABASE_PUBLISHABLE_KEY</code></td>
+                <td><span class="badge badge-accent">Wajib</span></td>
+                <td>Anon/publishable key proyek Supabase</td>
+              </tr>
+              <tr>
+                <td><code>VITE_DASH_API_URL</code></td>
+                <td>Opsional</td>
+                <td>Alamat iBooth Dash (default <code>https://dash.ibooth.arwndoprtma.space</code>)</td>
+              </tr>
+              <tr>
+                <td><code>VITE_TURNSTILE_SITE_KEY</code></td>
+                <td>Opsional</td>
+                <td>Site key Cloudflare Turnstile pada form masuk</td>
+              </tr>
+              <tr>
+                <td><code>VITE_CLOUDINARY_CLOUD_NAME</code></td>
+                <td>Opsional</td>
+                <td>Nama cloud Cloudinary untuk unggah frame katalog publik</td>
+              </tr>
+              <tr>
+                <td><code>VITE_CLOUDINARY_UPLOAD_PRESET</code></td>
+                <td>Opsional</td>
+                <td>Preset unggah Cloudinary</td>
+              </tr>
+              <tr>
+                <td><code>VITE_R2_PUBLIC_URL</code></td>
+                <td>Opsional</td>
+                <td>Origin publik bucket R2 (default <code>https://cdn.arwndoprtma.space</code>)</td>
+              </tr>
+              <tr>
+                <td><code>VITE_PUBLIC_APP_URL</code></td>
+                <td>Opsional</td>
+                <td>Basis URL tautan QR unduhan tamu (default <code>https://ibooth.arwndoprtma.space</code>)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-warning">
+          <div class="callout-title">Penting untuk URL Dash Kustom</div>
+          <p>Jika menggunakan alamat Dash selain <code>https://dash.ibooth.arwndoprtma.space</code>, <code>http://localhost:3000</code>, atau <code>http://127.0.0.1:3000</code>, ekspor juga <code>VITE_DASH_API_URL</code> di shell sebelum menjalankan aplikasi agar main process (<code>getAllowedDashOrigins()</code>) mengizinkannya.</p>
+        </div>
+
+        <h2 id="npm-scripts">Perintah NPM &amp; Native Binary Scripts</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Perintah</th>
+                <th>Fungsi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>npm run dev</code> / <code>npm start</code> / <code>npm run electron:dev</code></td>
+                <td>Menjalankan aplikasi Electron dengan hot reload (<code>electron-vite dev</code>, port renderer <code>127.0.0.1:5180</code>)</td>
+              </tr>
+              <tr>
+                <td><code>npm test</code></td>
+                <td>Menjalankan seluruh unit test (<code>node --test tests/*.test.js</code>)</td>
+              </tr>
+              <tr>
+                <td><code>npm run build</code> / <code>npm run electron:build</code></td>
+                <td>Membuild bundle main, preload, dan renderer ke direktori <code>out/</code></td>
+              </tr>
+              <tr>
+                <td><code>npm run preview</code> / <code>npm run electron:preview</code></td>
+                <td>Menjalankan pratinjau produksi Electron dari hasil build</td>
+              </tr>
+              <tr>
+                <td><code>npm run electron:dist:mac</code></td>
+                <td>Membuat paket <code>.dmg</code> dan <code>.zip</code> untuk macOS ke <code>release/</code></td>
+              </tr>
+              <tr>
+                <td><code>npm run electron:dist:win</code></td>
+                <td>Membuat installer NSIS <code>.exe</code> untuk Windows ke <code>release/</code></td>
+              </tr>
+              <tr>
+                <td><code>npm run electron:dist:linux</code></td>
+                <td>Membuat paket <code>.AppImage</code> dan <code>.deb</code> untuk Linux ke <code>release/</code></td>
+              </tr>
+              <tr>
+                <td><code>postinstall</code></td>
+                <td>Otomatis menjalankan <code>node scripts/install-ffmpeg.cjs</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Saat mengemas rilis lintas arsitektur, <code>scripts/prepare-arch-natives.cjs</code> mengunduh paket opsional <code>@img/sharp-&lt;platform&gt;-&lt;arch&gt;</code> &amp; <code>@img/sharp-libvips-*</code> (menggunakan <code>bsdtar</code> bawaan Windows agar aman terhadap path huruf drive) serta menjalankan <code>scripts/install-ffmpeg.cjs</code> (otomatis memakai binary <code>x64</code> pada <code>win32-arm64</code>). Di <code>electron-builder.yml</code>, <code>ffmpeg-static</code>, <code>sharp</code>, dan <code>@img</code> di-unpack melalui <code>asarUnpack</code>.
+        </p>
+
+        <h2 id="unit-tests">11 Suite Unit Test (<code>node --test</code>)</h2>
+        <p>Direktori <code>tests/</code> berisi 11 berkas pengujian Node.js tanpa dependensi eksternal:</p>
+        <ul>
+          <li><code>dash-api-path.test.js</code> — Validasi normalisasi path <code>/api</code> &amp; penolakan path traversal.</li>
+          <li><code>device-schedule.test.js</code> — Evaluasi jam operasional WIB (termasuk jadwal overnight) &amp; maintenance lock.</li>
+          <li><code>export-compose.test.js</code> — Kalkulasi piksel bleed (150/300/600 PPI) &amp; dimensi ekspor.</li>
+          <li><code>kiosk-booth-pass.test.js</code> — Otorisasi, revalidasi, dan pencabutan Booth Pass.</li>
+          <li><code>kiosk-free-voucher.test.js</code> — Penundaan redeem voucher gratis hingga tamu melangkah ke sesi aktif.</li>
+          <li><code>kiosk-overlay-cancel.test.js</code> — Perilaku pembatalan layar overlay kiosk.</li>
+          <li><code>midtrans-paid.test.js</code> — Logika konfirmasi status lunas Midtrans &amp; proteksi timpa status.</li>
+          <li><code>operator-reprint.test.js</code> — Aturan tampilnya reprint operator (<code>OPERATOR_REPRINT_HOLD_MS = 1200</code>).</li>
+          <li><code>payment-low.test.js</code> — Pengujian komponen &amp; logika pembayaran.</li>
+          <li><code>preview-session-lock.test.js</code> — Penguncian tombol Back to Booth setelah cetak/QR/unduh.</li>
+          <li><code>renderer-static-path.test.js</code> — Dekode URI aset berspasi &amp; pencegahan traversal file statis.</li>
+        </ul>
+
+        <h2 id="cicd-github-pages">GitHub Actions Workflows &amp; Hosting GitHub Pages</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>File Workflow</th>
+                <th>Pemicu (Trigger)</th>
+                <th>Fungsi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>.github/workflows/ci.yml</code></td>
+                <td>Push &amp; PR ke <code>main</code></td>
+                <td>Menjalankan <code>install-ffmpeg.cjs</code>, <code>npm test</code>, dan <code>npm run electron:build</code></td>
+              </tr>
+              <tr>
+                <td><code>.github/workflows/release.yml</code></td>
+                <td>Push tag <code>v*</code> / manual</td>
+                <td>Build &amp; publish installer macOS (arm64/x64), Windows (x64/arm64), Linux (x64/arm64) ke GitHub Releases</td>
+              </tr>
+              <tr>
+                <td><code>.github/workflows/deploy-supabase.yml</code></td>
+                <td>Push <code>supabase/functions/**</code></td>
+                <td>Men-deploy Edge Functions <code>r2-presign</code> dan <code>share</code> via Supabase CLI v3</td>
+              </tr>
+              <tr>
+                <td><code>.github/workflows/keep-supabase-alive.yml</code></td>
+                <td>Terjadwal (cron)</td>
+                <td>Menjaga proyek Supabase tetap aktif</td>
+              </tr>
+              <tr>
+                <td><code>.github/workflows/deploy-docs.yml</code></td>
+                <td>Push <code>docs/**</code> / manual</td>
+                <td>Men-deploy dokumentasi web statis di folder <code>docs/</code> ke GitHub Pages</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Cara Mengaktifkan Hosting di GitHub Pages</h3>
+        <ol class="steps">
+          <li>Buka repositori <code>anywindo/iBooth-Kiosk</code> di GitHub lalu masuk ke <strong>Settings &rarr; Pages</strong>.</li>
+          <li>Pada bagian <strong>Build and deployment &rarr; Source</strong>, pilih <strong>GitHub Actions</strong> (direkomendasikan, menggunakan workflow <code>.github/workflows/deploy-docs.yml</code>) atau pilih <strong>Deploy from a branch</strong> dengan branch <code>main</code> dan folder <code>/docs</code>.</li>
+          <li>Setelah deployment selesai, dokumentasi tersedia di <code>https://anywindo.github.io/iBooth-Kiosk/</code>. Seluruh tautan menggunakan path relatif dan file <code>docs/.nojekyll</code> memastikan Jekyll tidak mengganggu aset apa pun.</li>
+        </ol>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

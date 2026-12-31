@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Booth, Filter, Cetak &amp; QR — iBooth Kiosk Docs</title>
+  <meta name="description" content="Alur kamera Booth, 24 efek (LUT .cube, Duo Tone, CSS), encoding Live Strip MP4 dan GIF, pipeline cetak CMYK/CUPS macOS, dan berbagi QR R2." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="booth-and-output">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Panduan Operasional</div>
+        <h1>Booth, Filter, Cetak &amp; QR</h1>
+        <p class="page-lead">
+          Detail teknis pengambilan foto di Booth, 24 efek visual berbasis WebGL &amp; CSS, encoding video Live Strip/Reel/GIF, pipeline cetak CMYK &amp; CUPS macOS, hingga unggah QR ke Cloudflare R2.
+        </p>
+
+        <h2 id="capture-flow">Alur Pengambilan Foto &amp; Pintasan Booth</h2>
+        <ul>
+          <li><strong>Hitung Mundur &amp; Audio</strong>: Pemotretan disertai suara <code>SHUTTER BEEP.mp3</code>, <code>SHUTTER COUNTDOWN.mp3</code>, dan <code>SHUTTER.mp3</code>.</li>
+          <li><strong>Manual &amp; Auto Capture</strong>: Tamu dapat memotret satu per satu atau mengaktifkan mode <strong>Auto</strong> untuk memotret seluruh slot kosong secara berurutan.</li>
+          <li><strong>Tukar &amp; Retake Slot</strong>: Foto antar slot dapat ditukar dengan drag-and-drop. Melakukan retake pada satu slot tidak menghapus klip video live milik slot lainnya.</li>
+          <li><strong>Optimasi Thumbnail</strong>: Pratinjau thumbnail efek di sidebar di-throttle setiap <code>250 ms</code> (<code>EFFECT_THUMB_INTERVAL_MS</code>) dan dijeda selama sesi bidik agar frame rate pratinjau kamera utama tetap maksimal.</li>
+        </ul>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tombol Keyboard</th>
+                <th>Aksi di Layar Booth</th>
+                <th>Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>Space</kbd></td>
+                <td>Ambil foto / Mulai Auto Capture</td>
+                <td>Jika sedang auto-capture atau countdown, tombol tidak memicu ulang</td>
+              </tr>
+              <tr>
+                <td><kbd>R</kbd></td>
+                <td>Retake slot aktif</td>
+                <td>Nonaktif jika <code>disableRetake</code> aktif</td>
+              </tr>
+              <tr>
+                <td><kbd>ArrowLeft</kbd> / <kbd>ArrowRight</kbd></td>
+                <td>Pindah ke slot sebelumnya / berikutnya</td>
+                <td>Navigasi cepat antar slot foto</td>
+              </tr>
+              <tr>
+                <td><kbd>Enter</kbd></td>
+                <td>Lanjut ke Preview / Slot berikutnya</td>
+                <td>Masuk ke Preview jika semua slot terisi</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="efek-filter">24 Efek &amp; Filter (LUT .cube, Duo Tone &amp; CSS)</h2>
+        <p>Layar Booth menyediakan tepat <strong>24 efek</strong> yang terbagi menjadi tiga teknologi rendering:</p>
+
+        <h3>1. Enam Film 3D LUT (<code>.cube</code> via WebGL1 + 2D Canvas Trilinear)</h3>
+        <p>
+          File <code>.cube</code> di <code>src/assets/luts/</code> diparsing menjadi tekstur atlas 2D untuk pratinjau kamera real-time via WebGL1 (<code>createWebGlLutRenderer</code>) dan diterapkan secara presisi saat capture menggunakan interpolasi trilinear (<code>applyLutToImageData</code>):
+        </p>
+        <ul>
+          <li><strong>Kodachrome</strong> (<code>Chrome.cube</code>)</li>
+          <li><strong>Disposable</strong> (<code>Disposable.cube</code>)</li>
+          <li><strong>Gold 200</strong> (<code>G200.cube</code>)</li>
+          <li><strong>Golden</strong> (<code>Golden.cube</code>)</li>
+          <li><strong>Portra 400</strong> (<code>P400.cube</code>)</li>
+          <li><strong>Vice</strong> (<code>Vice.cube</code>)</li>
+        </ul>
+
+        <h3>2. Duo Tone Real-Time (Rec. 709 Luminance Gradient Map)</h3>
+        <p>
+          Efek <strong>Duo Tone</strong> memetakan luminansi Rec. 709 (<code>0.2126 R + 0.7152 G + 0.0722 B</code>) antara warna bayangan (<em>shadow</em>) dan sorotan (<em>highlight</em>) melalui shader WebGL1. Dilengkapi color picker kustom serta <strong>10 preset</strong> di <code>DuotoneBubble.jsx</code>:
+        </p>
+        <p>
+          <code>Coral Night</code>, <code>Cyberpunk</code>, <code>Emerald</code>, <code>Rose Gold</code>, <code>Amber Noir</code>, <code>Oceanic</code>, <code>Lavender</code>, <code>Mint Cream</code>, <code>Crimson</code>, dan <code>Monochrome</code>.
+        </p>
+
+        <h3>3. Tujuh Belas Filter CSS &amp; Overlay</h3>
+        <p>
+          <code>Normal</code>, <code>Jakarta</code>, <code>Rio de Janeiro</code> (blend <code>screen</code> dengan tekstur <code>rio.jpg</code>), <code>Paris</code>, <code>Tokyo</code>, <code>Oslo</code>, <code>Melbourne</code>, <code>New York</code>, <code>Cairo</code>, <code>Jaipur</code>, <code>Grayscale</code>, <code>B&amp;W Contrast</code>, <code>Sepia</code>, <code>Sepia Contrast</code>, <code>Vintage</code>, <code>Dreamy</code>, dan <code>Faded</code>.
+        </p>
+
+        <h2 id="output-media">Pipeline Live Strip MP4, Reel &amp; Loop GIF</h2>
+        <p>
+          Selama hitung mundur sebelum jepretan, <code>liveCapture.js</code> merekam frame ring buffer. Di layar Preview, tamu dapat menghasilkan:
+        </p>
+        <ul>
+          <li><strong>Still Strip</strong> (<code>strip.png</code>) dan <strong>Foto Tunggal</strong> (<code>photo_1.jpg</code> .. <code>photo_16.jpg</code>).</li>
+          <li><strong>Live Strip MP4</strong> (<code>live.mp4</code>) &amp; <strong>Live Photo Reel</strong> (<code>live-reel.mp4</code>): Di aplikasi desktop Electron, encoding dijalankan oleh <code>ffmpeg-static</code> melalui <code>mediaEncoder.js</code> (<code>-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -movflags +faststart</code>, dimensi genap <code>scale=trunc(iw/2)*2:trunc(ih/2)*2</code>). Jika FFmpeg tidak tersedia, sistem beralih ke WebCodecs (<code>VideoEncoder</code> + <code>mp4-muxer</code>).</li>
+          <li><strong>N-Photo Loop GIF</strong> (<code>loop.gif</code>): Di Electron menggunakan FFmpeg dengan filter <code>lanczos</code>, <code>palettegen=max_colors=256:stats_mode=diff</code>, dan <code>paletteuse=dither=bayer:bayer_scale=3</code>; fallback web menggunakan Web Worker <code>gifenc</code> (<code>src/workers/gifEncoder.worker.js</code>).</li>
+        </ul>
+
+        <h2 id="cetak-warna">Pipeline Cetak, CMYK, Bleed &amp; macOS CUPS</h2>
+        <p>Pengaturan ekspor dan cetak di <code>src/core/exportCompose.js</code> dan <code>electron/services/printer.js</code> mencakup:</p>
+        <ul>
+          <li><strong>Resolusi &amp; Format</strong>: Pilihan format <code>png</code> atau <code>jpeg</code>, serta kerapatan <code>150</code>, <code>300</code>, atau <code>600</code> PPI.</li>
+          <li><strong>Mode Warna RGB / CMYK</strong>: Saat <code>colorMode === 'rgb'</code>, gambar tetap dipertahankan dalam ruang warna RGB. Saat <code>colorMode === 'cmyk'</code> dipilih, fungsi <code>convertToCmyk()</code> menggunakan <code>sharp</code> (<code>.toColourspace('cmyk').png()</code>) untuk pemetaan gamut cetak (fallback ke gambar asli jika <code>sharp</code> tidak tersedia).</li>
+          <li><strong>Bleed &amp; Double Strip</strong>: Bleed dapat diatur antara <code>0–25 mm</code> (default <code>2 mm</code>) dengan warna latar <code>bleedColor</code>. Untuk strip 2&times;6, <code>doubleStripCanvas()</code> menggandakan strip berdampingan dan hanya menerapkan bleed di tepi luar halaman.</li>
+          <li><strong>Jalur Khusus Silent Print macOS</strong>: Untuk mencegah hang pada driver CUPS (seperti Brother CUPS) akibat opsi Chromium yang tidak cocok, silent print di macOS merender PDF borderless melalui <code>webContents.printToPDF()</code> lalu mengirimkannya via perintah native <code>lp</code> dengan <code>-o fit-to-page</code> dan pilihan media otomatis <code>4x6.fullbleed</code> (atau opsi PPD dari <code>/private/etc/cups/ppd/&lt;queue&gt;.ppd</code> dan <code>lpoptions -p &lt;name&gt; -l</code>).</li>
+          <li><strong>Multi-Copy &amp; Printer Virtual</strong>: Paginasi multi-copy dirender di dalam <code>electron/print-template.html</code> agar jumlah salinan konsisten di semua OS. Tersedia dua printer virtual bawaan: <code>Save as PDF</code> dan <code>Dummy Printer (Test)</code>.</li>
+          <li><strong>Kunci Pasca-Cetak</strong>: Dalam Mode Kiosk, tombol <strong>Back to Booth</strong> otomatis dikunci begitu tamu mencetak, membuat QR, atau mengunduh foto. Batas cetak per sesi diatur oleh <code>maxPrintCopies</code> (<code>0</code> = tanpa batas).</li>
+        </ul>
+
+        <h2 id="berbagi-qr">Berbagi QR via Cloudflare R2</h2>
+        <p>Saat tamu menekan tombol QR Share di layar Preview:</p>
+        <ol class="steps">
+          <li>Renderer memanggil Edge Function <code>r2-presign</code> dengan daftar file dan ukuran masing-masing (<code>strip.png</code>, <code>live.mp4</code>/<code>.webm</code>, <code>live-reel.mp4</code>/<code>.webm</code>, <code>loop.gif</code>, <code>photo_1.jpg..</code>, dan <code>manifest.json</code>).</li>
+          <li>Server membuat <code>sessionId</code> UUID baru secara acak (tidak pernah mempercayai ID dari klien), memvalidasi tipe file kanonis (maks <strong>24 file</strong>, maks <strong>30 MB</strong> per file), dan menandatangani URL PUT AWS SigV4 (berlaku <strong>10 menit</strong>).</li>
+          <li>Semua berkas media dan <code>manifest.json</code> (kedaluwarsa <strong>24 jam</strong>) diunggah ke bucket R2 di bawah prefix <code>sessions/&lt;sessionId&gt;/</code>.</li>
+          <li>Kode QR menampilkan URL halaman unduhan seluler <code>${VITE_PUBLIC_APP_URL}/s/&lt;sessionId&gt;</code>, dan metadata hasil dibagikan dilaporkan ke iBooth Dash melalui <code>POST /api/devices/shared-outputs</code>.</li>
+        </ol>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arsitektur &amp; IPC Bridge — iBooth Kiosk Docs</title>
+  <meta name="description" content="Arsitektur proses Main/Preload/Renderer Electron, struktur direktori, Local HTTP Server, penyimpanan userData, routing React, dan referensi window.electronAPI." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="architecture">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Teknis &amp; Referensi</div>
+        <h1>Arsitektur &amp; IPC Bridge</h1>
+        <p class="page-lead">
+          Pemetaan menyeluruh arsitektur Electron (Main, Preload, Renderer), Local HTTP Server, direktori penyimpanan lokal, tabel rute UI, serta seluruh API jembatan <code>window.electronAPI</code>.
+        </p>
+
+        <h2 id="diagram-arsitektur">Diagram Arsitektur Main, Preload &amp; Renderer</h2>
+        <div class="diagram-card">
+          <svg viewBox="0 0 840 230" width="840" height="230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram Arsitektur iBooth Kiosk">
+            <defs>
+              <marker id="arrow-arch" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+              </marker>
+            </defs>
+            <rect x="16" y="24" width="220" height="178" rx="12" fill="var(--svg-box-accent)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="126" y="50" text-anchor="middle" font-size="13" font-weight="700" fill="var(--svg-text)">Renderer (Sandboxed)</text>
+            <text x="126" y="74" text-anchor="middle" font-size="11" fill="var(--svg-muted)">React 19 + React Router 7</text>
+            <text x="126" y="94" text-anchor="middle" font-size="11" fill="var(--svg-muted)">Zustand (useStore, kioskStore)</text>
+            <text x="126" y="114" text-anchor="middle" font-size="11" fill="var(--svg-muted)">Konva Editor + WebGL LUT</text>
+            <text x="126" y="134" text-anchor="middle" font-size="11" fill="var(--svg-muted)">WebCodecs / gifenc fallback</text>
+            <text x="126" y="162" text-anchor="middle" font-size="10.5" fill="var(--accent)">sandbox: true | nodeIntegration: false</text>
+
+            <line x1="238" y1="113" x2="292" y2="113" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-arch)" />
+            <rect x="294" y="64" width="144" height="98" rx="10" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="366" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">Preload Bridge</text>
+            <text x="366" y="114" text-anchor="middle" font-size="11" fill="var(--svg-muted)">contextBridge</text>
+            <text x="366" y="134" text-anchor="middle" font-size="11" fill="var(--accent)">window.electronAPI</text>
+
+            <line x1="440" y1="113" x2="494" y2="113" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-arch)" />
+            <rect x="496" y="24" width="328" height="178" rx="12" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="660" y="50" text-anchor="middle" font-size="13" font-weight="700" fill="var(--svg-text)">Main Process &amp; Layanan Eksternal</text>
+            <text x="660" y="74" text-anchor="middle" font-size="11" fill="var(--svg-muted)">Kiosk Window Lock + Local HTTP (127.0.0.1)</text>
+            <text x="660" y="94" text-anchor="middle" font-size="11" fill="var(--svg-muted)">Printer (CUPS lp / Sharp CMYK) + FFmpeg</text>
+            <text x="660" y="114" text-anchor="middle" font-size="11" fill="var(--svg-muted)">safeStorage Vault + fileStorage + dashApiRequest</text>
+            <text x="660" y="142" text-anchor="middle" font-size="11" fill="var(--accent)">iBooth Dash &bull; Supabase &bull; Cloudflare R2 &bull; GitHub</text>
+          </svg>
+          <p class="diagram-caption">Pemisahan proses dengan contextIsolation: true dan sandbox: true di electron/main/index.js.</p>
+        </div>
+
+        <h2 id="struktur-direktori">Struktur Direktori &amp; Modul Utama</h2>
+        <pre data-lang="text"><code>electron/
+  main/index.js            # Siklus hidup app, kiosk lock, local HTTP server, dan IPC handlers
+  preload/index.js         # Jembatan contextBridge -&gt; window.electronAPI
+  print-template.html      # Halaman cetak tersembunyi untuk paginasi multi-copy
+  services/
+    dashApiPath.js         # Normalisasi &amp; validasi path /api untuk proxy Dash
+    fileStorage.js         # Penyimpanan template lokal &amp; syncManagedTemplates
+    kiosk.js               # State device.json, auth-vault.json, guest-session.json, &amp; dashApiRequest
+    mediaEncoder.js        # Encoding MP4/GIF via ffmpeg-static &amp; upload presigned R2
+    printer.js             # Cetak sistem, opsi PPD/CUPS macOS, &amp; konversi CMYK via sharp
+    rendererStaticPath.js  # Resolusi file statis produksi &amp; SPA fallback
+    sync.js                # State sinkronisasi lokal
+src/
+  App.jsx                  # Router utama, gate kiosk, timer sesi, &amp; lazy loading
+  screens/                 # Catalog, Booth, Preview, Editor, Profile (Settings), Auth, ShareSession
+  components/              # Layar kiosk (Welcome, Terms, Payment, Splash), panel editor, UI HIG
+  core/                    # Store utama, kioskApi, boothPass, pricing, exportCompose, LUT, Duo Tone
+  store/                   # authStore.js, kioskStore.js, tutorialStore.js
+  locales/                 # Terjemahan en/translation.json &amp; id/translation.json
+supabase/
+  migrations/              # 26 file migrasi SQL (18 tabel + fungsi/RLS)
+  functions/               # Edge Functions: r2-presign, share, midtrans-qris, midtrans-webhook
+scripts/                   # install-ffmpeg.cjs &amp; prepare-arch-natives.cjs
+tests/                     # 11 suite unit test Node.js (node --test)
+docs/                      # Dokumentasi web statis untuk GitHub Pages</code></pre>
+
+        <h2 id="local-server-storage">Local HTTP Server &amp; Penyimpanan userData</h2>
+        <p>Main process menjalankan server HTTP lokal pada <code>127.0.0.1:&lt;ephemeral_port&gt;</code> yang melayani:</p>
+        <ul>
+          <li><strong>Bundle Produksi (<code>/</code> &amp; SPA Fallback)</strong>: Menyajikan hasil build <code>out/renderer</code> lewat HTTP lokal (bukan <code>file://</code>) agar Cloudflare Turnstile dan asset dengan spasi (seperti <code>SHUTTER BEEP.mp3</code>) berjalan mulus.</li>
+          <li><strong><code>GET /local-media?path=...</code></strong>: Menyajikan gambar lokal (<code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.gif</code>, <code>.svg</code>, <code>.webp</code>) hanya dari dalam folder <code>userData/templates</code> dan <code>userData/sessions</code>.</li>
+          <li><strong><code>GET /auth/callback</code> &amp; <code>POST /auth/callback/token</code></strong>: Menangani callback OAuth dari browser eksternal yang dilindungi nonce sekali pakai.</li>
+        </ul>
+
+        <p>Data persisten aplikasi disimpan di direktori <code>app.getPath('userData')</code>:</p>
+        <ul>
+          <li><code>kiosk/device.json</code> — Identitas perangkat (<code>deviceId</code>, <code>deviceName</code>, <code>printCount</code>, <code>paperCapacity</code>, <code>rememberMe</code>).</li>
+          <li><code>kiosk/auth-vault.json</code> — Token sesi terenkripsi via <code>safeStorage</code> (<code>enc:v1:...</code>) dengan izin file <code>0o600</code>.</li>
+          <li><code>kiosk/guest-session.json</code> — State sesi tamu aktif &amp; Booth Pass agar tahan terhadap restart.</li>
+          <li><code>templates/index.json</code>, <code>templates/deleted_ids.json</code>, <code>templates/frames/</code> — Katalog template &amp; cache frame lokal.</li>
+        </ul>
+
+        <h2 id="routing-aplikasi">Tabel Rute Aplikasi (React Router)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Path Rute</th>
+                <th>Komponen</th>
+                <th>Aturan Akses / Guard</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>/</code></td>
+                <td><code>CatalogScreen</code></td>
+                <td>Rute beranda utama aplikasi</td>
+              </tr>
+              <tr>
+                <td><code>/editor</code></td>
+                <td><code>EditorScreen</code></td>
+                <td>Diblokir jika <code>isKioskActive &amp;&amp; disableEditing</code>; butuh <code>ProtectedRoute</code> di web</td>
+              </tr>
+              <tr>
+                <td><code>/booth</code> &amp; <code>/booth/:templateId</code></td>
+                <td><code>BoothScreen</code></td>
+                <td>Memverifikasi Booth Pass bila paywall kiosk aktif</td>
+              </tr>
+              <tr>
+                <td><code>/preview</code> &amp; <code>/preview/:sessionId</code></td>
+                <td><code>PreviewScreen</code></td>
+                <td>Pratinjau hasil, cetak, live outputs, &amp; berbagi QR</td>
+              </tr>
+              <tr>
+                <td><code>/profile</code></td>
+                <td><code>ProfileScreen</code></td>
+                <td>Halaman Settings HIG; wajib diakses saat onboarding PIN (<code>?tab=printer</code>)</td>
+              </tr>
+              <tr>
+                <td><code>/auth</code></td>
+                <td><code>AuthScreen</code></td>
+                <td>Diblokir jika <code>isKioskActive &amp;&amp; disableLogin</code></td>
+              </tr>
+              <tr>
+                <td><code>/s/:sessionId</code></td>
+                <td><code>ShareSessionScreen</code></td>
+                <td>Halaman unduhan tamu dari QR code</td>
+              </tr>
+              <tr>
+                <td><code>/payment/:templateId</code>, <code>/privacy</code>, <code>/terms</code>, <code>/reset-password</code></td>
+                <td>Layar pendukung</td>
+                <td><code>/catalog</code>, <code>/share</code>, dan rute tak dikenal (<code>*</code>) dialihkan ke <code>/</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="ipc-bridge">Referensi Lengkap <code>window.electronAPI</code></h2>
+        <p>Seluruh metode diekspos secara aman melalui <code>electron/preload/index.js</code>:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Namespace</th>
+                <th>Properti / Method</th>
+                <th>Fungsi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Root / Platform</td>
+                <td><code>localServerPort</code>, <code>platform.isElectron</code>, <code>platform.platform</code></td>
+                <td>Port server lokal dan identitas OS (<code>darwin</code>, <code>win32</code>, <code>linux</code>)</td>
+              </tr>
+              <tr>
+                <td><code>templates</code></td>
+                <td><code>list()</code>, <code>save(tpl)</code>, <code>delete(id)</code>, <code>importFrame()</code>, <code>getPendingSync()</code>, <code>syncManaged(payload)</code></td>
+                <td>CRUD template lokal, dialog impor frame, dan sinkronisasi Dash</td>
+              </tr>
+              <tr>
+                <td><code>print</code></td>
+                <td><code>printImage(opts)</code>, <code>convertToCmyk(dataUrl)</code>, <code>getPrinters()</code>, <code>getPrinterOptions(name)</code></td>
+                <td>Cetak fisik/PDF/Dummy, konversi CMYK, daftar printer, dan opsi PPD CUPS</td>
+              </tr>
+              <tr>
+                <td><code>sync</code></td>
+                <td><code>getState()</code>, <code>saveState(state)</code></td>
+                <td>Membaca dan menyimpan state sinkronisasi lokal</td>
+              </tr>
+              <tr>
+                <td><code>kiosk</code></td>
+                <td><code>set(bool)</code>, <code>get()</code>, <code>setAlwaysOnTop(bool)</code>, <code>getState()</code>, <code>saveState(partial)</code>, <code>getGuestSession()</code>, <code>saveGuestSession(s)</code>, <code>clearGuestSession()</code>, <code>incrementPrintCount(n)</code>, <code>getAuthItem(k)</code>, <code>setAuthItem(k,v)</code>, <code>removeAuthItem(k)</code>, <code>apiRequest(payload)</code>, <code>reload()</code>, <code>restart()</code>, <code>getSystemTelemetry()</code></td>
+                <td>Kontrol lock jendela, persistensi state &amp; sesi tamu, auth vault, proxy Dash API, reload/restart, dan telemetri sistem</td>
+              </tr>
+              <tr>
+                <td><code>media</code></td>
+                <td><code>isFfmpegAvailable()</code>, <code>encodeLiveStripMp4(p)</code>, <code>encodeLoopGif(p)</code>, <code>uploadPresigned(p)</code></td>
+                <td>Cek binary FFmpeg, encoding MP4/GIF, dan upload PUT ke URL presigned R2</td>
+              </tr>
+              <tr>
+                <td><code>auth</code></td>
+                <td><code>openExternal(url)</code>, <code>prepareOAuthCallback()</code>, <code>onCallback(cb)</code></td>
+                <td>Login browser eksternal dengan callback nonce lokal</td>
+              </tr>
+              <tr>
+                <td><code>updater</code></td>
+                <td><code>getState()</code>, <code>check()</code>, <code>openRelease()</code>, <code>onUpdateAvailable(cb)</code></td>
+                <td>Pemeriksaan rilis GitHub dan notifikasi pembaruan</td>
+              </tr>
+              <tr>
+                <td><code>editor</code></td>
+                <td><code>setMenu(isEditor)</code>, <code>onAction(cb)</code></td>
+                <td>Menu bar aplikasi Editor pada macOS</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

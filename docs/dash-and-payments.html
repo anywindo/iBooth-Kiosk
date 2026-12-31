@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iBooth Dash, QRIS &amp; Remote — iBooth Kiosk Docs</title>
+  <meta name="description" content="Integrasi mesin ke iBooth Dash, heartbeat 30 detik, alur pembayaran QRIS dengan server-issued booth pass, voucher, dan 11 perintah remote control." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="dash-and-payments">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Panduan Operasional</div>
+        <h1>iBooth Dash, QRIS &amp; Remote</h1>
+        <p class="page-lead">
+          Cara kerja koneksi mesin ke iBooth Dash, siklus pembayaran QRIS terverifikasi server (Booth Pass), penukaran voucher, serta 11 perintah kendali jarak jauh.
+        </p>
+
+        <h2 id="koneksi-dash">Integrasi Mesin, Registrasi &amp; Heartbeat</h2>
+        <ul>
+          <li><strong>Identitas Perangkat</strong>: Pada peluncuran pertama, <code>electron/services/kiosk.js</code> membuat <code>deviceId</code> unik dengan format <code>IBOOTH-&lt;PLATFORM&gt;-&lt;12_HEX_CHARS&gt;</code> dan menyimpannya di <code>kiosk/device.json</code>.</li>
+          <li><strong>Registrasi &amp; Override Harga</strong>: Saat operator login dan mendaftarkan mesin (<code>POST /api/devices/register</code>), kiosk menerima profil tenant, mode operasi (<code>paid</code> / <code>free_event</code>), harga sesi default, harga reprint, dan override harga khusus per perangkat.</li>
+          <li><strong>Heartbeat 30 Detik</strong>: Kiosk mengirim <code>POST /api/devices/heartbeat</code> setiap <strong>30 detik</strong> berisi status kamera, status printer, <code>printCount</code>, <code>paperCapacity</code>, versi aplikasi, OS/arsitektur, sisa ruang disk (MB), uptime, dan nama printer.</li>
+          <li><strong>Sinkronisasi Konfigurasi Hardware</strong>: Objek <code>hardwareConfig</code> hanya dikirim saat nilainya berubah atau setiap <code>10 menit</code> (<code>HARDWARE_CONFIG_RESEND_MS</code>) untuk menghemat bandwidth.</li>
+        </ul>
+
+        <h2 id="pembayaran-qris">Pembayaran QRIS &amp; Server-Issued Booth Pass</h2>
+        <p>
+          Pada v1.0.0, setiap sesi berbayar diikat ke <strong>Booth Pass</strong> yang diterbitkan oleh server. Renderer tidak dapat membuka layar Booth hanya dari state memori lokal.
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 820 210" width="820" height="210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram Sekuens Pembayaran QRIS dan Booth Pass">
+            <defs>
+              <marker id="arrow-qris" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+              </marker>
+            </defs>
+            <rect x="20" y="16" width="160" height="40" rx="8" fill="var(--svg-box-accent)" stroke="var(--accent)" stroke-width="1.5" />
+            <text x="100" y="41" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">iBooth Kiosk (UI)</text>
+
+            <rect x="330" y="16" width="160" height="40" rx="8" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="410" y="41" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">iBooth Dash API</text>
+
+            <rect x="640" y="16" width="160" height="40" rx="8" fill="var(--svg-box)" stroke="var(--svg-stroke)" stroke-width="1.5" />
+            <text x="720" y="41" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">Midtrans &amp; DB</text>
+
+            <line x1="100" y1="56" x2="100" y2="195" stroke="var(--svg-stroke)" stroke-dasharray="4 4" />
+            <line x1="410" y1="56" x2="410" y2="195" stroke="var(--svg-stroke)" stroke-dasharray="4 4" />
+            <line x1="720" y1="56" x2="720" y2="195" stroke="var(--svg-stroke)" stroke-dasharray="4 4" />
+
+            <line x1="100" y1="80" x2="404" y2="80" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-qris)" />
+            <text x="255" y="74" text-anchor="middle" font-size="11" fill="var(--svg-text)">1. POST /api/qris/create (+ voucherCode)</text>
+
+            <line x1="410" y1="105" x2="714" y2="105" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-qris)" />
+            <text x="565" y="99" text-anchor="middle" font-size="11" fill="var(--svg-text)">2. Charge QRIS &amp; simpan transaksi</text>
+
+            <line x1="100" y1="132" x2="404" y2="132" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-qris)" />
+            <text x="255" y="126" text-anchor="middle" font-size="11" fill="var(--svg-text)">3. Poll GET /api/qris/status (re-check saat timeout/cancel)</text>
+
+            <line x1="100" y1="158" x2="404" y2="158" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-qris)" />
+            <text x="255" y="152" text-anchor="middle" font-size="11" fill="var(--svg-text)">4. POST /api/booth-pass/issue &rarr; passId (UUID)</text>
+
+            <line x1="100" y1="184" x2="404" y2="184" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrow-qris)" />
+            <text x="255" y="178" text-anchor="middle" font-size="11" fill="var(--svg-text)">5. Verify di Booth &amp; POST /api/booth-pass/revoke saat reset</text>
+          </svg>
+          <p class="diagram-caption">Siklus otorisasi pembayaran QRIS dan verifikasi Booth Pass di iBooth Kiosk.</p>
+        </div>
+
+        <ul>
+          <li><strong>Re-Check Detik Terakhir</strong>: Ketika hitung mundur QRIS mencapai nol atau tamu menekan batal, kiosk tetap memanggil pemeriksaan status terakhir ke server agar pembayaran yang masuk di detik terakhir tetap membuka sesi.</li>
+          <li><strong>Re-Verifikasi di Booth</strong>: Layar <code>BoothScreen</code> memverifikasi ulang <code>authorizedBoothPass</code> ke server (<code>revalidateBoothPass()</code>) sebelum sesi pemotretan dimulai.</li>
+        </ul>
+
+        <h2 id="voucher-mode">Voucher, Mode Event Gratis &amp; Reprint Berbayar</h2>
+        <ul>
+          <li><strong>Penukaran Voucher</strong>: Tamu dapat memasukkan kode voucher di layar Welcome (dengan virtual keyboard) atau layar Payment. Pemeriksaan awal menggunakan <code>dryRun: true</code> untuk menghitung diskon harga; voucher gratis baru benar-benar di-redeem (<code>dryRun: false</code>) ketika tamu melanjutkan ke sesi aktif dan menerima Booth Pass.</li>
+          <li><strong>Batas Penggunaan Server</strong>: Migrasi <code>20261227153000_voucher_usage_limits.sql</code> dan <code>20261225150000_shared_rate_limit_and_voucher_usage.sql</code> menegakkan batas pemakaian voucher di sisi server agar transaksi bersamaan tidak melampaui kuota.</li>
+          <li><strong>Mode Event Gratis (<code>free_event</code>)</strong>: Melewati gerbang pembayaran sepenuhnya.</li>
+          <li><strong>Reprint Berbayar</strong>: Pada mode berbayar, cetak ulang setelah cetakan pertama di layar Preview memicu transaksi QRIS baru dengan <code>transactionType: 'reprint'</code> dan tarif <code>reprintPriceIdr</code> dari Dash.</li>
+        </ul>
+
+        <h2 id="remote-commands">11 Perintah Remote Control dari iBooth Dash</h2>
+        <p>
+          Kiosk memproses antrean perintah dari tabel <code>device_commands</code> secara berurutan (<code>commandChain</code>) melalui polling heartbeat maupun listener realtime, memvalidasi status perintah agar perintah kedaluwarsa tidak dijalankan, lalu mengirim konfirmasi (<code>POST /api/devices/commands/:id/ack</code>):
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><code>command_type</code></th>
+                <th>Perilaku di Kiosk</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>grant_free_session</code></td>
+                <td>Menambahkan kredit sesi gratis (<code>freeSessionCredits</code>) ke kiosk dan memutar nada notifikasi.</td>
+              </tr>
+              <tr>
+                <td><code>reset_to_idle</code></td>
+                <td>Mencabut booth pass aktif, menghapus media sesi, dan mengembalikan kiosk ke gerbang awal.</td>
+              </tr>
+              <tr>
+                <td><code>test_print</code></td>
+                <td>Merender kartu uji cetak 1200&times;1800 px (dengan info mesin, waktu WIB, palet CMYK/RGB, serta bleed &amp; PPI aktif) dan mencetaknya ke printer terpilih.</td>
+              </tr>
+              <tr>
+                <td><code>reprint_last</code></td>
+                <td>Memicu cetak ulang foto terakhir tamu secara jarak jauh melalui handler layar Preview.</td>
+              </tr>
+              <tr>
+                <td><code>reload_ui</code></td>
+                <td>Memuat ulang jendela renderer tanpa cache (<code>webContents.reloadIgnoringCache()</code>).</td>
+              </tr>
+              <tr>
+                <td><code>restart_app</code></td>
+                <td>Menutup sesi mode kiosk sementara dan me-relaunch aplikasi Electron (<code>app.relaunch()</code>).</td>
+              </tr>
+              <tr>
+                <td><code>unlock_settings</code></td>
+                <td>Membuka kunci PIN Settings sementara dari jauh dan menguncinya kembali saat durasi izin habis.</td>
+              </tr>
+              <tr>
+                <td><code>test_camera</code></td>
+                <td>Menampilkan pemberitahuan singkat, mengambil snapshot uji dari kamera aktif (timeout 6 detik), dan mengirimkannya melalui heartbeat (snapshot kedaluwarsa dari <code>hardwareConfig</code> setelah 2 menit).</td>
+              </tr>
+              <tr>
+                <td><code>update_hardware_settings</code></td>
+                <td>Menerapkan pembaruan parsial untuk 5 slice: <code>cameraSettings</code>, <code>printerSettings</code>, <code>exportSettings</code>, <code>kioskOptions</code>, dan <code>brandingOptions</code> dengan proteksi timestamp anti-race-condition.</td>
+              </tr>
+              <tr>
+                <td><code>sync_local_templates</code></td>
+                <td>Menjalankan sinkronisasi template dua arah dengan iBooth Dash segera.</td>
+              </tr>
+              <tr>
+                <td><code>force_logout</code></td>
+                <td>Mengakui perintah terlebih dahulu sebelum menghapus sesi autentikasi tenant dari kiosk.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

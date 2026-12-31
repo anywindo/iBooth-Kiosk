@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pemecahan Masalah &amp; FAQ — iBooth Kiosk Docs</title>
+  <meta name="description" content="Solusi masalah umum: macOS Gatekeeper, printer CUPS hang, Untrusted Dash origin, QRIS timeout, jadwal WIB, sharp/ffmpeg, dan reset PIN." />
+  <link rel="icon" type="image/png" href="./assets/favicon-96x96.png" />
+  <link rel="shortcut icon" href="./assets/favicon.ico" />
+  <script>
+    (function(){try{var t=localStorage.getItem('ibooth-docs-theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.setAttribute('data-theme',t||'light');}catch(e){}})();
+  </script>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <script defer src="./assets/search-index.js"></script>
+  <script defer src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="docs-layout" data-page="troubleshooting">
+    <div class="docs-content-shell">
+      <main class="docs-main">
+        <div class="page-eyebrow">Bantuan &amp; Rilis</div>
+        <h1>Pemecahan Masalah &amp; FAQ</h1>
+        <p class="page-lead">
+          Solusi praktis untuk kendala yang paling sering ditemui saat instalasi, pencetakan, koneksi iBooth Dash, pembayaran QRIS, hingga pengembangan lokal.
+        </p>
+
+        <h2 id="masalah-macos-printer">Masalah macOS Gatekeeper &amp; Printer CUPS Hang</h2>
+        <h3>macOS menampilkan "App is damaged" atau "Unidentified Developer"</h3>
+        <p>Buka <strong>System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway</strong>, atau jalankan perintah berikut di Terminal:</p>
+        <pre data-lang="bash"><code>sudo xattr -rd com.apple.quarantine "/Applications/iBooth.app"
+sudo codesign --force --deep --sign - "/Applications/iBooth.app"</code></pre>
+
+        <h3>Printer di macOS macet pada status "Connected to printer"</h3>
+        <p>
+          Pastikan mode <strong>Silent Print</strong> diaktifkan di <strong>Settings &rarr; Hardware &amp; Export</strong>. Mode silent di macOS merender PDF borderless lalu mencetak melalui perintah native <code>lp</code> (CUPS) untuk menghindari opsi Chromium yang membuat driver seperti Brother CUPS hang. Pastikan juga ukuran kertas <code>PageSize</code> pada Driver Options sesuai (mis. <code>4x6.fullbleed</code>).
+        </p>
+
+        <h3>Printer fisik belum tersedia saat pengujian</h3>
+        <p>
+          Pilih printer virtual bawaan <code>Dummy Printer (Test)</code> (membuka hasil gambar sementara di sistem) atau <code>Save as PDF</code> dari daftar printer di Settings.
+        </p>
+
+        <h2 id="masalah-dash-qris">Untrusted Dash Origin, QRIS Pending &amp; Kunci Jadwal WIB</h2>
+        <h3>Error: <code>Untrusted Dash API origin</code></h3>
+        <p>
+          Saat mengarahkan <code>VITE_DASH_API_URL</code> ke server Dash kustom selain <code>dash.ibooth.arwndoprtma.space</code> atau <code>localhost:3000</code>, pastikan variabel tersebut juga diekspor di shell sebelum menjalankan Electron agar main process menambahkannya ke allowlist.
+        </p>
+
+        <h3>Tamu membayar QRIS di detik terakhir saat waktu habis</h3>
+        <p>
+          iBooth Kiosk otomatis melakukan pemeriksaan status akhir ke <code>GET /api/qris/status</code> ketika timer QRIS menyentuh 0 atau tombol batal ditekan. Jika pembayaran sudah masuk di server, Booth Pass tetap diterbitkan dan sesi berlanjut.
+        </p>
+
+        <h3>Kiosk menampilkan layar kunci padahal mesin menyala</h3>
+        <p>Periksa tiga kemungkinan di iBooth Dash:</p>
+        <ul>
+          <li><code>maintenance_mode</code> aktif pada perangkat tersebut.</li>
+          <li><code>operating_hours_enabled</code> aktif dan waktu saat ini dalam zona <strong>WIB (UTC+7)</strong> berada di luar rentang <code>open_time</code> &ndash; <code>close_time</code>.</li>
+          <li><code>license_status</code> bernilai <code>expired</code> atau <code>suspended</code>.</li>
+        </ul>
+
+        <h2 id="masalah-media-pin">Error Sharp/FFmpeg, Audio Build &amp; Reset PIN Lokal</h2>
+        <h3><code>sharp</code> atau <code>ffmpeg-static</code> gagal dimuat saat pengembangan</h3>
+        <p>Jalankan ulang pengunduh binary FFmpeg dan pastikan dependensi opsional terpasang:</p>
+        <pre data-lang="bash"><code>node scripts/install-ffmpeg.cjs
+npm ci --include=optional</code></pre>
+        <p>Jika <code>sharp</code> tetap tidak tersedia, <code>printer.js</code> otomatis fallback menggunakan <code>nativeImage</code> dan mempertahankan mode RGB.</p>
+
+        <h3>Suara countdown tidak berbunyi di aplikasi terpaket</h3>
+        <p>Pastikan Anda menjalankan versi <code>1.0.0</code> ke atas; <code>resolveRendererStaticPath()</code> mendekode nama file yang mengandung spasi (seperti <code>SHUTTER BEEP.mp3</code>) sebelum mencarinya di disk.</p>
+
+        <h3>Lupa PIN 6-Digit Pengaturan Operator</h3>
+        <p>
+          PIN disimpan sebagai hash di <code>localStorage</code> dengan kunci <code>ibooth-settings-pin-hash</code>. Untuk meresetnya secara lokal di komputer kiosk (bukan dari tamu), hapus data local storage aplikasi di folder <code>userData</code> atau melalui DevTools pada mode pengembangan, lalu jalankan ulang aplikasi untuk membuat PIN baru.
+        </p>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
