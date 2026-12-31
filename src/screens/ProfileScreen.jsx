@@ -7,7 +7,7 @@ import { useStore, getFirstKioskGate, getNextKioskGate } from '../core/useStore'
 import { useKioskStore } from '../store/kioskStore';
 import { DEFAULT_EXPORT_SETTINGS, DEFAULT_KIOSK_SETTINGS } from '../core/constants.js';
 import { applyBleedToCanvas, resolveActiveExportSettings } from '../core/exportCompose.js';
-import { Printer, Lock, Home as HomeIcon, RefreshCw, Maximize2, Minimize2, Eye, Upload, Clock, FileText, QrCode, Palette, RotateCcw, Download, Camera } from 'lucide-react';
+import { Printer, Lock, Key, Home as HomeIcon, RefreshCw, Maximize2, Minimize2, Eye, Upload, Clock, FileText, QrCode, Palette, RotateCcw, Download, Camera } from 'lucide-react';
 import { isElectron } from '../core/platform.js';
 import { getSettingsPinLength, hasSettingsPin, isValidPinFormat, PIN_LENGTH, recordSettingsPinLength, saveSettingsPin, verifySettingsPin } from '../core/settingsPin.js';
 import { PinLockOverlay } from '../components/PinLockOverlay.jsx';
