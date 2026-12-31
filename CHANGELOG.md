@@ -1,4 +1,4 @@
-## [1.0.0] - 2026-12-28 - iBooth Kiosk 1.0: Secure Payments, Template Sync & Operator Reprint
+## [1.0.0] - 2026-12-31 - iBooth Kiosk 1.0: Secure Payments, Template Sync & Operator Reprint
 
 ### Payments & Booth Passes
 - Bound every paid kiosk session to a server-issued booth pass created after a confirmed QRIS payment or a redeemed voucher. The Booth screen re-checks that pass before a session can start.
@@ -27,7 +27,8 @@
 - Allowed only one app instance and focused the existing window when a second instance is launched.
 
 ### Kiosk Experience
-- Added an on-screen virtual keyboard for template search in kiosk mode.
+- Added a shared on-screen virtual keyboard for voucher entry and template search in kiosk mode.
+- Locked **Back to Booth** in kiosk mode once a guest prints, generates a QR code, or downloads photos, and cleared in-memory session media when a session resets.
 - Unified the welcome, splash, terms, and payment screens with shared kiosk headers, footers, buttons, language toggle, voucher sheet, code field, and keypad.
 - Made the main kiosk UI accent colour follow the welcome screen accent colour.
 - Fixed the booth countdown sound not playing in the packaged app by decoding asset file names that contain spaces.
@@ -37,6 +38,7 @@
 - Opened the catalog directly at the home route and redirected unknown routes back to it.
 - Switched the default `dev`, `build`, and `preview` scripts to Electron and added automated tests to CI.
 - Updated the Supabase configuration and deploy workflow for Supabase CLI v3.
+- Added Windows ARM64 support with an x64 FFmpeg fallback, packaged target-architecture native binaries per release installer, and served the built renderer over the local server during production previews.
 - Released version `1.0.0`.
 
 ## [0.0.9] - 2026-12-26 - Security Hardening, Voucher Redesign & Performance

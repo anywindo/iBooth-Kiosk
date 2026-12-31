@@ -17,14 +17,8 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.inherit.plist
   target:
-    - target: dmg
-      arch:
-        - x64
-        - arm64
-    - target: zip
-      arch:
-        - x64
-        - arm64
+    - dmg
+    - zip
   extendInfo:
     - NSCameraUsageDescription: iBooth requires camera access to take photos.
   hardenedRuntime: true
@@ -32,10 +26,7 @@ mac:
 
 win:
   target:
-    - target: nsis
-      arch:
-        - x64
-        - arm64
+    - nsis
   artifactName: '${productName}-${version}-${os}-${arch}.${ext}'
 
 linux:

@@ -72,13 +72,9 @@ export function AboutModal({ onClose }) {
               About iBooth
             </h2>
             
-            <p style={{ margin: '0 0 16px 0', fontSize: '15px', lineHeight: 1.6, opacity: 0.8 }}>
+            <p style={{ margin: '0 0 24px 0', fontSize: '15px', lineHeight: 1.6, opacity: 0.8 }}>
               iBooth Kiosk is a self-service photobooth app for capturing,
               printing, and sharing photo strips at events.
-            </p>
-            
-            <p style={{ margin: '0 0 24px 0', fontSize: '14px', lineHeight: 1.6, opacity: 0.6 }}>
-              This app may still feel buggy or slow in some places.
             </p>
 
             <div style={{ fontSize: '14px', opacity: 0.7 }}>

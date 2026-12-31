@@ -60,17 +60,32 @@ jobs:
 
       - name: Ensure ffmpeg-static binary
         shell: bash
+        run: node scripts/install-ffmpeg.cjs
+
+      - name: Run tests
+        run: npm test
+
+      - name: Validate required build secrets
+        if: github.event_name == 'push' || inputs.publish == true
+        shell: bash
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          node -e "const fs=require('fs'), p=require('ffmpeg-static'); if(!fs.existsSync(p)){ process.exit(1); }" || node node_modules/ffmpeg-static/install.js
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Error: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY repository secrets must be set for release builds."
+            exit 1
+          fi
 
       - name: Build Electron App
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_DASH_API_URL: ${{ secrets.VITE_DASH_API_URL || 'https://dash.ibooth.arwndoprtma.space' }}
           VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME }}
           VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET }}
           VITE_TURNSTILE_SITE_KEY: ${{ secrets.VITE_TURNSTILE_SITE_KEY }}
-          VITE_R2_PUBLIC_URL: ${{ secrets.VITE_R2_PUBLIC_URL || 'https://pub-2f9622402b71435981edd3e839b0137d.r2.dev' }}
+          VITE_R2_PUBLIC_URL: ${{ secrets.VITE_R2_PUBLIC_URL || 'https://cdn.arwndoprtma.space' }}
           VITE_PUBLIC_APP_URL: ${{ secrets.VITE_PUBLIC_APP_URL || 'https://ibooth.arwndoprtma.space' }}
         run: npx electron-vite build
 
@@ -87,11 +102,17 @@ jobs:
             unset CSC_KEY_PASSWORD
             export CSC_IDENTITY_AUTO_DISCOVERY=false
           fi
+          PUBLISH_MODE="never"
           if [[ "${{ github.event_name }}" == "push" || "${{ inputs.publish }}" == "true" ]]; then
-            npx electron-builder --mac --publish always
-          else
-            npx electron-builder --mac --publish never
+            PUBLISH_MODE="always"
           fi
+          node scripts/prepare-arch-natives.cjs --platform=darwin --arch=arm64
+          lipo -archs node_modules/ffmpeg-static/ffmpeg | grep -q "arm64"
+          npx electron-builder --mac --arm64 --publish "$PUBLISH_MODE"
+
+          node scripts/prepare-arch-natives.cjs --platform=darwin --arch=x64
+          lipo -archs node_modules/ffmpeg-static/ffmpeg | grep -q "x86_64"
+          npx electron-builder --mac --x64 --publish "$PUBLISH_MODE"
 
       - name: Package and Publish (Windows)
         if: matrix.os == 'windows-latest'
@@ -107,11 +128,15 @@ jobs:
             unset CSC_KEY_PASSWORD
             export CSC_IDENTITY_AUTO_DISCOVERY=false
           fi
+          PUBLISH_MODE="never"
           if [[ "${{ github.event_name }}" == "push" || "${{ inputs.publish }}" == "true" ]]; then
-            npx electron-builder --win --publish always
-          else
-            npx electron-builder --win --publish never
+            PUBLISH_MODE="always"
           fi
+          node scripts/prepare-arch-natives.cjs --platform=win32 --arch=x64
+          npx electron-builder --win --x64 --publish "$PUBLISH_MODE"
+
+          node scripts/prepare-arch-natives.cjs --platform=win32 --arch=arm64
+          npx electron-builder --win --arm64 --publish "$PUBLISH_MODE"
 
       - name: Package and Publish (Linux x64)
         if: matrix.os == 'ubuntu-latest'

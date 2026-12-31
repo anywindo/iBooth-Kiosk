@@ -30,8 +30,7 @@ jobs:
         run: npm ci
 
       - name: Ensure ffmpeg-static binary
-        run: |
-          node -e "const fs=require('fs'), p=require('ffmpeg-static'); if(!fs.existsSync(p)){ process.exit(1); }" || node node_modules/ffmpeg-static/install.js
+        run: node scripts/install-ffmpeg.cjs
 
       - name: Run tests
         run: npm test

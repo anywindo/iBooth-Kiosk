@@ -50,10 +50,11 @@
   },
   "overrides": {
     "postcss": "^8.5.16",
-    "tar": "^8.2.0",
+    "tar": "^8.2.2",
     "es-toolkit": "^1.54.0",
-    "minimatch@^9.0.0": "^11.0.22",
-    "minimatch@^10.0.0": "^11.0.22",
+    "minimatch@^9.0.0": "^11.0.25",
+    "minimatch@^10.0.0": "^11.0.25",
+    "minimatch@^11.0.0": "^11.0.25",
     "semver@^7.0.0": "^7.8.6"
   },
   "allowScripts": {

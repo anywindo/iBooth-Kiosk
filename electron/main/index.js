@@ -408,17 +408,28 @@ function startLocalServer() {
 
           const ext = extname(staticPath).toLowerCase();
           const mimeTypes = {
-            '.html': 'text/html',
-            '.js': 'text/javascript',
-            '.css': 'text/css',
+            '.html': 'text/html; charset=utf-8',
+            '.js': 'text/javascript; charset=utf-8',
+            '.mjs': 'text/javascript; charset=utf-8',
+            '.css': 'text/css; charset=utf-8',
             '.png': 'image/png',
             '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.webp': 'image/webp',
+            '.gif': 'image/gif',
             '.svg': 'image/svg+xml',
-            '.json': 'application/json',
+            '.ico': 'image/x-icon',
+            '.json': 'application/json; charset=utf-8',
             '.mp3': 'audio/mpeg',
-            '.mp4': 'video/mp4'
+            '.mp4': 'video/mp4',
+            '.webm': 'video/webm',
+            '.woff': 'font/woff',
+            '.woff2': 'font/woff2',
+            '.ttf': 'font/ttf',
+            '.wasm': 'application/wasm',
+            '.cube': 'text/plain; charset=utf-8'
           };
-          res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'text/plain' });
+          res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
           fs.createReadStream(staticPath).pipe(res);
           return;
         }
@@ -551,7 +562,6 @@ app.whenReady().then(async () => {
     app.setAboutPanelOptions({
       applicationName: 'iBooth',
       applicationVersion: app.getVersion(),
-      version: 'Beta',
       copyright: '© 2026 iBooth Inc.\nPart of arwndoprtma.space',
       authors: ['iBooth Team'],
       website: 'https://arwndoprtma.space',
